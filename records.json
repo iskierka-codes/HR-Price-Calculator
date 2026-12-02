@@ -7,104 +7,13 @@
       "topGP": 707,
       "topBT": 68.97,
       "disciplines": [
-        {
-          "name": "Dressage",
-          "top": 68.72
-        },
-        {
-          "name": "Endurance",
-          "top": 71
-        },
-        {
-          "name": "Flat Racing",
-          "top": 75.26
-        },
-        {
-          "name": "Western Reining",
-          "top": 72.5
-        },
-        {
-          "name": "Driving",
-          "top": 69.56
-        },
-        {
-          "name": "Eventing",
-          "top": 69.53
-        },
-        {
-          "name": "Show Jumping",
-          "top": 69.7
-        }
-      ]
-    },
-    "Knabstrupper": {
-      "topConf": 98.592,
-      "topGP": 979,
-      "topBT": 94.15,
-      "disciplines": [
-        {
-          "name": "Dressage",
-          "top": 93.63
-        },
-        {
-          "name": "Endurance",
-          "top": 89.29
-        },
-        {
-          "name": "Flat Racing",
-          "top": 92.84
-        },
-        {
-          "name": "Western Reining",
-          "top": 89.06
-        },
-        {
-          "name": "Driving",
-          "top": 93.34
-        },
-        {
-          "name": "Eventing",
-          "top": 90.18
-        },
-        {
-          "name": "Show Jumping",
-          "top": 92.13
-        }
-      ]
-    },
-    "Lipizzaner Horse": {
-      "topConf": 94.863,
-      "topGP": 842,
-      "topBT": 80.742,
-      "disciplines": [
-        {
-          "name": "Dressage",
-          "top": 85.53
-        },
-        {
-          "name": "Endurance",
-          "top": 78.94
-        },
-        {
-          "name": "Flat Racing",
-          "top": 75.26
-        },
-        {
-          "name": "Western Reining",
-          "top": 81.38
-        },
-        {
-          "name": "Driving",
-          "top": 76.2
-        },
-        {
-          "name": "Eventing",
-          "top": 82.8
-        },
-        {
-          "name": "Show Jumping",
-          "top": 79.68
-        }
+        { "name": "Dressage", "top": 68.72 },
+        { "name": "Endurance", "top": 71 },
+        { "name": "Flat Racing", "top": 75.26 },
+        { "name": "Western Reining", "top": 72.5 },
+        { "name": "Driving", "top": 69.56 },
+        { "name": "Eventing", "top": 69.53 },
+        { "name": "Show Jumping", "top": 69.7 }
       ]
     }
   }
