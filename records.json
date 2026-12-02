@@ -7,13 +7,104 @@
       "topGP": 707,
       "topBT": 68.97,
       "disciplines": [
-        { "name": "Dressage", "top": 68.72 },
-        { "name": "Endurance", "top": 71 },
-        { "name": "Flat Racing", "top": 75.26 },
-        { "name": "Western Reining", "top": 72.5 },
-        { "name": "Driving", "top": 69.56 },
-        { "name": "Eventing", "top": 69.53 },
-        { "name": "Show Jumping", "top": 69.7 }
+        {
+          "name": "Dressage",
+          "top": 69.63
+        },
+        {
+          "name": "Endurance",
+          "top": 71
+        },
+        {
+          "name": "Flat Racing",
+          "top": 75.26
+        },
+        {
+          "name": "Western Reining",
+          "top": 72.5
+        },
+        {
+          "name": "Driving",
+          "top": 69.56
+        },
+        {
+          "name": "Eventing",
+          "top": 69.53
+        },
+        {
+          "name": "Show Jumping",
+          "top": 69.7
+        }
+      ]
+    },
+    "Lipizzaner Horse": {
+      "topConf": 94.863,
+      "topGP": 830,
+      "topBT": 80.742,
+      "disciplines": [
+        {
+          "name": "Dressage",
+          "top": 85.53
+        },
+        {
+          "name": "Endurance",
+          "top": 78.94
+        },
+        {
+          "name": "Flat Racing",
+          "top": 71.39
+        },
+        {
+          "name": "Western Reining",
+          "top": 81.38
+        },
+        {
+          "name": "Driving",
+          "top": 76.2
+        },
+        {
+          "name": "Eventing",
+          "top": 82.8
+        },
+        {
+          "name": "Show Jumping",
+          "top": 75.38
+        }
+      ]
+    },
+    "Quarter Horse": {
+      "topConf": 99,
+      "topGP": 979,
+      "topBT": 92.426,
+      "disciplines": [
+        {
+          "name": "Dressage",
+          "top": 94.88
+        },
+        {
+          "name": "Endurance",
+          "top": 93.94
+        },
+        {
+          "name": "Flat Racing",
+          "top": 96.63
+        },
+        {
+          "name": "Western Reining",
+          "top": 97.75
+        },
+        {
+          "name": "Driving",
+          "top": 93.18
+        },
+        {
+          "name": "Eventing",
+          "top": 95.29
+        },
+        {
+          "name": "Show Jumping",
+          "top": 95.43
+        }
       ]
     }
   }
