@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.0.0
+// @version      1.0.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -44,7 +44,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.0.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.0.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -128,7 +128,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.0.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.0.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1318,6 +1318,8 @@
     '#fab .hb .cd span{font-size:var(--mf,16px);font-weight:700}#fab .hb .sm span{font-size:var(--sf,10px);font-weight:400;opacity:.75;position:relative;top:var(--so,2px)}',
     '#fab .hb .sm.hl span{opacity:1;font-weight:700;background:rgba(255,255,255,.24);border-radius:4px;padding:0 4px;margin:0 -4px}',
     '#fab .l1{display:block;font-size:13px;font-weight:700;white-space:nowrap}',
+    '#panel.unk .tabs,#panel.unk .dsc,#panel.unk .cv,#panel.unk details:not(.dbgd){display:none!important}',
+    '#fab .l1.unk{white-space:normal;font-size:12px;font-weight:600;line-height:1.3;padding-top:2px}#fab .setb{margin:4px 0 2px;background:#fff;color:#1e3c3e;border:0;border-radius:6px;padding:5px 12px;font:700 12px sans-serif;cursor:pointer}',
     '#fab.stack .sep{display:none}#fab.stack .bo{display:block}',
     '#fab .l2{display:block;font-size:11px;font-weight:400;color:rgba(255,255,255,.82);margin-top:1px;overflow-wrap:break-word}',
     '#panel{position:fixed;right:8px;bottom:76px;z-index:2147483647;width:min(94vw,410px);max-height:78vh;overflow:auto;background:#fff;color:#111;border:1px solid #9fb3b2;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);font-size:13px}',
@@ -1419,15 +1421,15 @@
         (ui.warn = el('div')),
         (ui.det = el('details', null, [el('summary', { text: 'Calculation' }), (ui.breakdown = el('div'))])),
         (ui.inp = el('details', { open: '' }, [el('summary', { text: 'Inputs (auto-filled; tap a field to override)' }), (ui.form = el('div'))])),
-        el('details', { ontoggle: function () { renderDebug(); } }, [el('summary', { text: 'Debug info (for support)' }),
+        el('details', { class: 'dbgd', ontoggle: function () { renderDebug(); } }, [el('summary', { text: 'Debug info (for support)' }),
           (ui.dbg = el('textarea', { readonly: '', rows: '12', style: 'width:100%;font-size:11px' })),
           el('button', { text: 'Copy', onclick: function () { try { renderDebug(); ui.dbg.select(); document.execCommand('copy'); } catch (e) { /* ignore */ } } })])
       ])),
       (ui.discWrap = el('div', { class: 'dsc', style: 'display:none' })),
       (ui.chartWrap = el('div', { class: 'cv', style: 'display:none' })),
       el('div', { class: 'ft' }, [
-        el('a', { text: 'Settings', onclick: function () { window.__hrpcOpenSettings(breedInfo.breed); } }),
-        document.createTextNode(' · v1.0.0 · '), (ui.ftBreed = document.createElement('span'))
+        el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
+        document.createTextNode(' · v1.0.2 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -2144,8 +2146,15 @@
     fitKey = key;
   }
 
+  function openSettings() { window.__hrpcOpenSettings(breedInfo.breed); }
   function setFab(sb, bo, line2, lv, tier, d) {
     ui.fab.textContent = '';
+    if (!breedInfo.known) {   // breed without its own settings: no prices, but an offer to set it up
+      ui.fab.classList.remove('wide'); ui.fab.style.background = '#1e3c3e'; ui.fab.style.setProperty('--ac', '#1fa39b');
+      ui.fab.appendChild(el('span', { class: 'l1 old unk', text: 'This breed (' + breedInfo.breed + ') has not been saved yet, so there are no values for it.' }));
+      ui.fab.appendChild(el('span', { class: 'l2 old' }, [el('button', { class: 'setb', text: 'Set up this breed and its settings', onclick: function (ev) { ev.stopPropagation(); openSettings(); } })]));
+      fitKey = ''; placePill(); return;
+    }
     /* colour by the highest level of Confo, GP and best discipline: brick red at level 10, terracotta from 9, teal from 8, otherwise deep petrol */
     const pc = tier === 'top' ? '#ab4a3e' : tier === 'high' ? '#cb775f' : tier === 'mid' ? '#266874' : '#1e3c3e';
     ui.fab.style.background = pc;
@@ -2172,6 +2181,14 @@
 
   function renderResult() {
     const rec = horses[curId]; if (!rec || !ui.result) return;
+    if (ui.panel) ui.panel.classList.toggle('unk', !breedInfo.known);
+    if (!breedInfo.known) {   // breed without its own settings: no numbers at all, only the offer to set it up
+      ui.title.textContent = rec.auto.name || ('Horse ' + rec.id);
+      ui.result.textContent = ''; ui.warn.textContent = ''; ui.ftBreed.textContent = breedInfo.breed;
+      ui.result.appendChild(el('div', { class: 'warn' }, [document.createTextNode('This breed (' + breedInfo.breed + ') has not been saved yet, so there are no values for it and nothing can be calculated. Set up the breed once, and prices will appear here. '), el('a', { text: 'Set up this breed and its settings', style: 'text-decoration:underline;cursor:pointer;font-weight:700', onclick: function () { openSettings(); } })]));
+      setFab('', null, '', '', '');
+      return;
+    }
     const h = inputsOf(rec);
     const c = buildCtx(rec);
     const r = P.calcMain(h, c.ctx, S);
@@ -2220,7 +2237,6 @@
     const noTop = S.disciplines.filter(function (d) { return !(d.top > 0); }).map(function (d) { return d.name; });
     if (noTop.length) ui.warn.appendChild(el('div', { class: 'warn', text: 'Competition bonus: no top % set for ' + (noTop.length === 7 ? 'any discipline' : noTop.join(', ')) + ' (Settings > Game values).' }));
     ui.ftBreed.textContent = breedInfo.breed;
-    if (!breedInfo.known) ui.warn.appendChild(el('div', { class: 'warn', text: 'Breed "' + breedInfo.breed + '" has no settings of its own yet: the values of ' + P.DEFAULT_BREED + ' are used. Open Settings and choose this breed to adjust and save them.' }));
     c.warn.forEach(function (w) { ui.warn.appendChild(el('div', { class: 'warn', text: w })); });
     if (rec.auto.gp == null || rec.auto.confAllTime == null && rec.auto.confMaxRange == null) {
       ui.warn.appendChild(el('div', { class: 'warn', text: 'Conformation or GP could not be read. Enter them below.' }));
