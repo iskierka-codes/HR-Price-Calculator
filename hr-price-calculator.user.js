@@ -11,6 +11,8 @@
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
+// @updateURL    https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/hr-price-calculator.user.js
+// @downloadURL  https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/hr-price-calculator.user.js
 // ==/UserScript==
 
 (function () {
