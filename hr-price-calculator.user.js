@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.4.4
+// @version      1.4.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.4.4' }; } }
+    runtime: { getManifest: function () { return { version: '1.4.5' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -126,7 +126,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.4'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.5'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -222,7 +222,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.4.4 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.4.5 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -805,8 +805,8 @@
     m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,\s*\d+\s*(?:years?|months?|weeks?|days?)/m);
     if (m) out.breed = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim();
     if (!out.breed) {   // desktop layout: the pills are separate lines "Stallion" / "5 years 2 months" / "Quarter Horse" / "Owner: ..."
-      m = t.match(/^[ \t]*(?:Mare|Stallion|Gelding|Filly|Colt)[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)[^\n]*\r?\n\s*([A-Z][A-Za-z' .\-]{1,40}?)[ \t]*(?:\r?\n|$)/m);
-      if (m && !/^(Owner|Breeder)\b/i.test(m[1])) out.breed = m[1].trim();
+      m = t.match(/^[ \t]*(Mare|Stallion|Gelding|Filly|Colt)[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)[^\n]*\r?\n\s*([A-Z][A-Za-z' .\-]{1,40}?)[ \t]*(?:\r?\n|$)/m);
+      if (m && !/^(Owner|Breeder)\b/i.test(m[2])) { out.breed = m[2].trim(); if (!out.sexWord) { out.sexWord = m[1]; out.sex = (m[1] === 'Stallion' || m[1] === 'Colt') ? 'Stallion' : 'Mare'; } }
     }
     if (!out.breed) {   // layouts where the comma is missing or the breed and the age are separate lines: "Quarter Horse" / "4 years 8 months"
       m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,?[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)\b/m);
@@ -1213,6 +1213,7 @@
     const a = rec.auto, word = a.sexWord;
     let sex = null;
     if (rec.manual.sex === 'Mare' || rec.manual.sex === 'Stallion') sex = rec.manual.sex;
+    else if (!word && a.sex === 'Mare') sex = 'Mare';       // no sex word on this layout: the female symbol is safe for mares, males need the word (geldings)
     else if (word === 'Mare' || word === 'Filly') sex = 'Mare';
     else if (word === 'Stallion' || word === 'Colt') sex = 'Stallion';
     if (!sex) return;
@@ -1697,7 +1698,7 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.4.4 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.4.5 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
