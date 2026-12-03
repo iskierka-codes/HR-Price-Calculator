@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.2.3
+// @version      1.2.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -45,7 +45,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.2.3' }; } }
+    runtime: { getManifest: function () { return { version: '1.2.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -110,7 +110,7 @@
     const fd = [];
     fd.push(FORM_ENTRY.breed + '=' + encodeURIComponent(breed)); fd.push(FORM_ENTRY.record + '=' + encodeURIComponent(it.label));
     fd.push(FORM_ENTRY.value + '=' + encodeURIComponent(String(it.value))); fd.push(FORM_ENTRY.link + '=' + encodeURIComponent(url));
-    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.3'));
+    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.4'));
     const body = fd.join('&'), target = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/formResponse';
     const ok = function () { const s = reportState(); s.sent[breed + '|' + it.key] = Math.max(s.sent[breed + '|' + it.key] || 0, it.value); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -200,7 +200,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.2.3 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.2.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -782,9 +782,13 @@
     // breed: the line under the name, "Appaloosa Horse, 3 years 1 month" (a sex word in front is removed)
     m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,\s*\d+\s*(?:years?|months?|weeks?|days?)/m);
     if (m) out.breed = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim();
+    if (!out.breed) {   // desktop layout: the pills are separate lines "Stallion" / "5 years 2 months" / "Quarter Horse" / "Owner: ..."
+      m = t.match(/^[ \t]*(?:Mare|Stallion|Gelding|Filly|Colt)[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)[^\n]*\r?\n\s*([A-Z][A-Za-z' .\-]{1,40}?)[ \t]*(?:\r?\n|$)/m);
+      if (m && !/^(Owner|Breeder)\b/i.test(m[1])) out.breed = m[1].trim();
+    }
     if (!out.breed) {   // layouts where the comma is missing or the breed and the age are separate lines: "Quarter Horse" / "4 years 8 months"
       m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,?[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)\b/m);
-      if (m) out.breed = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim();
+      if (m) { const nb = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim(); if (!/^(?:Mare|Stallion|Gelding|Filly|Colt)$/i.test(nb)) out.breed = nb; }
     }
 
     // Pregnancy block: "Pregnancy / Covered 2 days ago / Sire: 74.408 | 8G 4A | ..."
@@ -1302,7 +1306,7 @@
 
   let lastDebug = { text: '', p: { disc: [] }, err: '' }, lastPedHtml = '';
   function debugInfo(text, p, err) {
-    const allLines = text.split('\n'), lines = allLines.map(function (l, i) { return (/years? ?\d* ?months?/.test(l) ? allLines.slice(Math.max(0, i - 3), i).map(function (x) { return '[before] ' + x.trim(); }).join('\n') + '\n' : '') + l; }).filter(function (l) { return /•|\bVG\b|DR-|Genetic|COI|Pregnan|Sire:|years? ?\d* ?months?/.test(l); }).slice(0, 20).join('\n').slice(0, 3000);
+    const allLines = text.split('\n'), lines = allLines.map(function (l, i) { return (/years? ?\d* ?months?/.test(l) ? allLines.slice(Math.max(0, i - 3), i).map(function (x) { return '[before] ' + x.trim(); }).join('\n') + '\n' : '') + l + (/years? ?\d* ?months?/.test(l) ? '\n' + allLines.slice(i + 1, i + 3).map(function (x) { return '[after] ' + x.trim(); }).join('\n') : ''); }).filter(function (l) { return /•|\bVG\b|DR-|Genetic|COI|Pregnan|Sire:|years? ?\d* ?months?/.test(l); }).slice(0, 20).join('\n').slice(0, 3000);
     const rec = horses[curId], a = rec && rec.auto;
     return ['HR Price Calculator v' + (function () { try { return chrome.runtime.getManifest().version; } catch (e) { return '?'; } })() + ' debug', 'breed: ' + (curBreed || '-') + ' -> settings of ' + breedInfo.breed + (breedInfo.known ? '' : ' (copy, not saved yet)'), 'URL: ' + location.href, 'UA: ' + navigator.userAgent,
       'text length: ' + text.length,
@@ -1550,7 +1554,7 @@
       (ui.chartWrap = el('div', { class: 'cv', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.2.3 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.2.4 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
