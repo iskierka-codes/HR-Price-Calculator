@@ -1725,8 +1725,10 @@
       '$P .ch b{background:#cb775f}$P button{border-radius:99px}$P .seg{border-radius:99px}$P .sg.on{background:#cb775f}$P .cat .nm{font-family:' + SERIF + ';font-style:italic}$P .bar{border-radius:99px}',
       '$P .ft{background:#efe6d3;border-top:0;color:#8a7f69}$P .ft a{color:#a4513d}',
       '$P .lvc{display:flex;gap:10px;padding:12px 18px 4px}$P .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 0;border-radius:40px 40px 14px 14px;background:#efe6d3}$P .lc em{font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8a7f69}$P .lc b{font:600 17px ' + SERIF + ';color:#1e3c3e}$P .lc u{text-decoration:none;font-size:10px;color:#3e8683;font-weight:700}$P .lc.hl{background:#cb775f}$P .lc.hl em,$P .lc.hl u,$P .lc.hl b{color:#fff4e6}',
-      '$F.hbar{border:0;border-radius:0 0 22px 22px}', tierBg(['#b35f48', '#cb775f', '#2f7480', '#3e8683']),
-            '$F .hb .lt,$F .hb .rt{background:none}$F .hb .mid{border-left:1.5px dotted rgba(255,248,238,.5);border-right:1.5px dotted rgba(255,248,238,.5)}$F .hb .cd span{font-family:' + SERIF + ';font-weight:600}$F .hb .sm span{font-family:' + SERIF + ';font-style:italic}$F .hb b{opacity:.85}'
+      '$F.hbar{border:0;border-radius:0 0 22px 22px;color:#26403f}', tierBg(['#f8f2e6', '#f8f2e6', '#f8f2e6', '#f8f2e6']),
+      '$F[data-tier="top"]{box-shadow:inset 0 -3px 0 #b35f48}$F[data-tier="high"]{box-shadow:inset 0 -3px 0 #cb775f}$F[data-tier="mid"]{box-shadow:inset 0 -3px 0 #2f7480}$F[data-tier="base"]{box-shadow:inset 0 -3px 0 #3e8683}',
+      '$F .hb .lt,$F .hb .rt{background:none}$F .hb .mid{border:0;background:none}$F .hb b{color:#8a7f69;opacity:1}$F .hb span{color:#1e3c3e}$F .hb .sm span{font-family:' + SERIF + ';font-style:italic;font-weight:600}$F .hb .cards{gap:4px;padding:0 3px}$F .hb .cd{flex:1 1 auto;padding:5px 7px 4px;border-radius:30px 30px 10px 10px;background:#efe6d3}$F .hb .cd span{font-family:' + SERIF + ';font-weight:600}',
+      '$F[data-tier="top"] .hb .cd:last-child{background:#b35f48}$F[data-tier="high"] .hb .cd:last-child{background:#cb775f}$F[data-tier="mid"] .hb .cd:last-child{background:#2f7480}$F[data-tier="base"] .hb .cd:last-child{background:#3e8683}$F .hb .cd:last-child b,$F .hb .cd:last-child span{color:#fff4e6}'
     ]),
     /* 2 Sticker pop */
     TH('pop', [
