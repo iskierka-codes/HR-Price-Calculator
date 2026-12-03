@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.2.4
+// @version      1.2.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -45,7 +45,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.2.4' }; } }
+    runtime: { getManifest: function () { return { version: '1.2.5' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -110,7 +110,7 @@
     const fd = [];
     fd.push(FORM_ENTRY.breed + '=' + encodeURIComponent(breed)); fd.push(FORM_ENTRY.record + '=' + encodeURIComponent(it.label));
     fd.push(FORM_ENTRY.value + '=' + encodeURIComponent(String(it.value))); fd.push(FORM_ENTRY.link + '=' + encodeURIComponent(url));
-    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.4'));
+    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.5'));
     const body = fd.join('&'), target = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/formResponse';
     const ok = function () { const s = reportState(); s.sent[breed + '|' + it.key] = Math.max(s.sent[breed + '|' + it.key] || 0, it.value); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -200,7 +200,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.2.4 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.2.5 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1312,6 +1312,11 @@
       'text length: ' + text.length,
       'parsed: ' + JSON.stringify({ gp: p.gp, conf: p.confAllTime, max: p.confMaxRange, vg: p.vg, g: p.g, ba: p.ba, coi: p.coi, sex: p.sex, sexWord: p.sexWord, pregnant: p.pregnant, disc: p.disc, discPrecise: p.discPrecise }),
       'conformation source: ' + ((a && a.confVia) || '-') + ' (stats high ' + ((a && a.statsConf) != null ? a.statsConf : '-') + ', show results max ' + ((a && a.showMax) != null ? a.showMax : '-') + ')',
+      (function () {   // what the page text contains for the conformation sources
+        const flat = text.replace(/\s+/g, ' '), i1 = flat.search(/Latest \d+ show results/i), i2 = flat.search(/show results/i), i3 = flat.search(/All-?time Confo/i);
+        const rows = (flat.match(/\d{2}-\d{2}-\d{4}/g) || []).length;
+        return 'stats diag: "Latest N show results" ' + (i1 >= 0 ? 'found' : 'missing') + ', "show results" ' + (i2 >= 0 ? 'found' : 'missing') + ', "All-time Confo" ' + (i3 >= 0 ? 'found' : 'missing') + ', dates in text ' + rows + (i1 >= 0 ? '\n  excerpt: ' + flat.slice(i1, i1 + 420) : (i2 >= 0 ? '\n  excerpt: ' + flat.slice(Math.max(0, i2 - 60), i2 + 420) : ''));
+      })(),
       'colour genes (Colour tab): ' + (a && a.colourMap ? JSON.stringify(a.colourMap) : 'not read yet - open the Colour tab') + ' | tagline tokens: ' + (a && a.geneTokens ? a.geneTokens.map(function (t) { return t.token + (t.copies > 1 ? '²' : ''); }).join(' ') : '-'),
       'sex icon (DOM): ' + detectSexDom(),
       'pedigree: ' + (a && a.pedSeen ? (a.pedSeen + ', ids ' + (a.pedIds || []).length + ': ' + (a.pedIds || []).slice(0, 12).join(',') + ', text ' + (a.pedText || '').length) : 'not read'),
@@ -1554,7 +1559,7 @@
       (ui.chartWrap = el('div', { class: 'cv', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.2.4 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.2.5 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
