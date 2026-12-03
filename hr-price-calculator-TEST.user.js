@@ -1651,7 +1651,7 @@
   /* ---------- design styles (selectable in the footer) ---------- */
   const SERIF = "Georgia,'Times New Roman',serif", SANS = "Roboto,'Segoe UI',Arial,sans-serif", DISPLAY = "'Arial Black','Helvetica Neue',Arial,sans-serif";
   const WAVE = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2770%27 height=%277%27%3E%3Cpath d=%27M0 4 Q9 0 18 4 T36 4 T54 4 T72 4%27 fill=%27none%27 stroke=%27%23d2a96a%27 stroke-width=%272%27/%3E%3C/svg%3E")';
-  const THEMES = [['classic', 'Classic'], ['boho', 'Boho Waves'], ['pop', 'Sticker pop'], ['circular', 'Circular'], ['night', 'Night stable'], ['line', 'Clean line'], ['terrazzo', 'Terrazzo'], ['editorial', 'Editorial']];
+  const THEMES = [['classic', 'Classic'], ['boho', 'Boho Waves'], ['pop', 'Sticker pop'], ['banner', 'Banner'], ['night', 'Night stable'], ['line', 'Clean line'], ['terrazzo', 'Terrazzo'], ['editorial', 'Editorial']];
   /* settings page (overlay with an iframe): tokens per style, the shim reads them through window.__hrpcOptTheme */
   const OPT = {
     boho: { bg: '#f8f2e6', ink: '#26403f', sub: '#8a7f69', bar: '#cb775f', barInk: '#fff8ee', xbg: '#fff8ee', xink: '#a4513d',
@@ -1666,7 +1666,7 @@
         '.card{background:#fff;border:2px solid #1e3c3e;border-radius:14px;box-shadow:4px 4px 0 #d2a96a}.row{border-bottom:1px solid #eee3c4}.fam-row{border:2px solid #1e3c3e;border-radius:10px}.fam-row.root{background:#bfdcdb;border-color:#1e3c3e}.chip{background:#f1dd9f;border:1.5px solid #1e3c3e}',
         '.row input,.row select,td input,textarea,.fam-row input,select{border:2px solid #1e3c3e;border-radius:10px}',
         'button{background:#cb775f;color:#fff;border:2px solid #1e3c3e;border-radius:99px;font-weight:700;box-shadow:2px 2px 0 #1e3c3e}button.sec{background:#fff;color:#1e3c3e}#msg{color:#cb775f}#bar{background:#f1dd9f;border-top:2.5px solid #1e3c3e}#resetBox{background:#fff;border:2px solid #1e3c3e;border-radius:14px}'].join('') },
-    circular: { bg: '#fbf8f0', ink: '#1e3c3e', sub: '#7a8786', bar: '#1e3c3e', barInk: '#f6ecd2', xbg: '#d2a96a', xink: '#1e3c3e',
+    banner: { bg: '#fbf8f0', ink: '#1e3c3e', sub: '#7a8786', bar: '#1e3c3e', barInk: '#f6ecd2', xbg: '#d2a96a', xink: '#1e3c3e',
       css: ['h1{font:600 21px ' + SERIF + '}h2{font:600 16px ' + SERIF + ';color:#3e8683;border-bottom:1px solid #d2a96a;padding-bottom:3px}',
         '.tabs{background:#fbf8f0;border-bottom:2px solid #d2a96a;padding-top:6px}.tab{background:none;color:#7a8786;border:0;border-radius:10px 10px 0 0}.tab.on{background:#3e8683;color:#fff}',
         '.card{background:#fff;border:1px solid #e4dcc7;border-radius:12px}.row{border-bottom:1px solid #efe9d8}.fam-row{border:1px solid #e4dcc7}.fam-row.root{background:#f3ecd9}.chip{background:#f3ecd9}',
@@ -1697,10 +1697,11 @@
         '.row input,.row select,td input,textarea,.fam-row input,select{background:transparent;border:0;border-bottom:1px solid #1e3c3e;border-radius:0}textarea{border:1px solid #1e3c3e}',
         'button{background:#1e3c3e;color:#faf6ea;border:0;border-radius:2px}button.sec{background:none;color:#1e3c3e;border:1px solid #1e3c3e}#msg{color:#a4513d}#bar{background:#faf6ea;border-top:3px double #1e3c3e}#resetBox{background:#faf6ea;border:1px solid #1e3c3e;border-radius:0}'].join('') }
   };
+  const OPT_SPACE = '.card{padding:14px 16px;margin-bottom:8px}.row{padding:10px 0}.row input,.row select{padding:8px}h1{margin:12px 0 18px}h2{margin:32px 0 12px}.tabs{gap:6px;padding:6px 0 8px;margin-bottom:18px}.tab{padding:10px 14px}.fam-row{padding:10px;margin:8px 0}.fam-note{margin:6px 0 14px;line-height:1.5}th,td{padding:7px 5px}td input{padding:7px}button{margin:12px 8px 0 0;padding:10px 16px}button.mini{padding:6px 10px;margin:0}#bar{padding:12px 0}textarea{padding:10px;min-height:110px}.fam-top{margin:12px 0}details{margin-top:16px}.row .note{margin-top:4px}';
   window.__hrpcOptTheme = function () {
     const t = OPT[theme]; if (!t) return null;
     const pre = function (c) { return c.replace(/(^|\})([^{}@]+)\{/g, function (m, a, sel) { return a + sel.split(',').map(function (x) { return 'html.th-' + theme + ' ' + x.trim(); }).join(',') + '{'; }); };
-    const css = 'html.th-' + theme + ',html.th-' + theme + ' body{background:' + t.bg + ';color:' + t.ink + '}' + pre('.row .note,.fam-note,.tag,.fam-top .count{color:' + t.sub + '}' + t.css);
+    const css = 'html.th-' + theme + ',html.th-' + theme + ' body{background:' + t.bg + ';color:' + t.ink + '}' + pre('.row .note,.fam-note,.tag,.fam-top .count{color:' + t.sub + '}' + t.css + OPT_SPACE);
     return { id: theme, tok: { bg: t.bg, bar: t.bar, barInk: t.barInk, xbg: t.xbg, xink: t.xink }, css: css };
   };
   const TH = function (id, rules) { return rules.join('').replace(/\$P/g, '#panel.th-' + id).replace(/\$F/g, '#fab.th-' + id); };
@@ -1730,8 +1731,8 @@
     /* 2 Sticker pop */
     TH('pop', [
       '$P{background:#fffdf7;border:2.5px solid #1e3c3e;border-radius:20px;box-shadow:6px 6px 0 #d2a96a;color:#1e3c3e}$P .top{background:#fffdf7}',
-      '$P .hd{background:#1e3c3e;border-radius:17px 17px 0 0;padding:11px 14px}$P .hd b{font:900 16px ' + DISPLAY + '}$P .x{color:#d2a96a}',
-      '$P .tabs{background:none;border:0;padding:10px 8px 6px;gap:4px;flex-wrap:wrap}$P .tab{flex:1 1 auto;border:2px solid #1e3c3e;border-radius:99px;padding:4px 8px;font-size:11.5px;background:#fff;color:#1e3c3e}',
+      '$P .top{background:#1e3c3e}$P .hd{background:none;border-radius:0;padding:11px 14px}$P .hd b{font:900 16px ' + DISPLAY + '}$P .x{color:#d2a96a}',
+      '$P .tabs{background:#fffdf7;border:0;padding:10px 8px 6px;gap:3px;flex-wrap:wrap}$P .tab{flex:1 1 auto;border:2px solid #1e3c3e;border-radius:99px;padding:4px 5px;font-size:11px;background:#fff;color:#1e3c3e}',
       '$P .tab:nth-child(2){background:#bcd1bc}$P .tab:nth-child(3){background:#f3c9b8}$P .tab:nth-child(4){background:#f1dd9f}$P .tab:nth-child(5){background:#bfdcdb}$P .tab.on{background:#cb775f;color:#fff;border-color:#1e3c3e;transform:rotate(-2deg)}$P .tab.help{flex:0 0 auto;background:#1e3c3e;color:#f1dd9f}$P .tab.help.on{background:#cb775f;color:#fff}',
       '$P .res{background:none;border:0;padding:6px 12px}$P .res .r{padding:6px 12px;border-radius:12px;margin:6px 0;align-items:center;background:#f1dd9f}$P .res>.r+.r{background:#f3c9b8}$P .res .rw{background:#bfdcdb;border-radius:12px;margin:6px 0}$P .res .rw .r{background:none;margin:0}$P .res .rw .sub{padding:0 12px 6px;margin:0}',
       '$P .res .big{font:900 19px ' + DISPLAY + '}$P .res .r>span:first-child{font-weight:700}',
@@ -1739,14 +1740,14 @@
       '$P .hlp h4{display:inline-block;background:#cb775f;color:#fff;border:0;padding:2px 10px;border-radius:99px;transform:rotate(-1deg);font-size:12px}',
       '$P .row input,$P .row select{border:2px solid #1e3c3e;border-radius:10px}', MAN('#fdeee3', '#cb775f'),
       '$P button{border:2px solid #1e3c3e;border-radius:99px;font-weight:700;box-shadow:2px 2px 0 #1e3c3e}$P .ch b{background:#cb775f}$P .sg.on{background:#cb775f}$P .bar{border:1.5px solid #1e3c3e;border-left:0;border-radius:0 8px 8px 0}',
-      '$P .ft{background:#f1dd9f;border-top:2.5px solid #1e3c3e;font-weight:700;border-radius:0 0 17px 17px}',
+      '$P .ft{background:#f1dd9f;border-top:2.5px solid #1e3c3e;font-weight:700;border-radius:0}',
       '$P .lvc{display:flex;gap:8px;padding:10px 14px 6px}$P .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:6px 0;border:2px solid #1e3c3e;border-radius:14px;background:#fff;box-shadow:3px 3px 0 #1e3c3e}$P .lc em{font:700 10px ' + SANS + ';font-style:normal;text-transform:uppercase}$P .lc b{font:900 17px ' + DISPLAY + '}$P .lc u{text-decoration:none;font-size:10px;font-weight:700;color:#cb775f}$P .lc.hl{background:#f1dd9f}',
       '$F.hbar{border-top-color:#1e3c3e;border-bottom-color:#1e3c3e}', tierBg(['#ab4a3e', '#cb775f', '#266874', '#1e3c3e']),
       '$F .hb .lt,$F .hb .rt{background:none}$F .hb .cd span{display:inline-block;background:#f1dd9f;color:#1e3c3e;border-radius:99px;padding:1px 9px;box-shadow:2px 2px 0 #1e3c3e;font-family:' + DISPLAY + ';font-weight:900}',
       '$F .hb b{opacity:.9;font-weight:700}'
     ]),
-    /* 3 Circular */
-    TH('circular', [
+    /* 3 Banner */
+    TH('banner', [
       '$P{background:#fbf8f0;border:0;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.3);color:#1e3c3e}$P .top{background:#fbf8f0}',
       '$P .hd{background:#1e3c3e;padding:12px 16px 12px;position:relative;color:#f6ecd2}$P .hd b{font:600 17px ' + SERIF + ';letter-spacing:.04em}$P .x{color:#d2a96a}',
       '$P .tabs{background:none;border-bottom:2px solid #d2a96a;padding:12px 8px 0}$P .tab{border:0;color:#7a8786;padding:9px 2px 8px;background:none}$P .tab.on{background:#3e8683;color:#fff;border-radius:10px 10px 0 0}$P .tab.help{color:#cb775f}$P .tab.help.on{background:#cb775f;color:#fff}',
@@ -1755,7 +1756,7 @@
       '$P .hlp h4{font:600 15px ' + SERIF + ';color:#3e8683}$P .row input,$P .row select{border:1.5px solid #d9d2bd;border-radius:8px}', MAN('#fbe9dc', '#ebb29f'),
       '$P .ch b{background:#3e8683}$P .sg.on{background:#3e8683}',
       '$P .ft{background:#fbf8f0;border-top:2px solid #d2a96a;color:#7a8786}',
-      '$F.hbar{border:0}$F.hbar.wide{padding-bottom:16px;-webkit-mask:radial-gradient(circle at 14px 100%,transparent 13.5px,#000 14px) bottom/28px 14px repeat-x,linear-gradient(#000,#000) top/100% calc(100% - 13px) no-repeat}', tierBg(['#a84a3b', '#ab5a46', '#266874', '#1e3c3e']),
+      '$F.hbar{border:0;border-bottom:3px solid #d2a96a}$F{overflow:visible}$F .hb .cd{position:relative;z-index:0}$F .hb .cd:before{content:"";position:absolute;z-index:-1;left:-9px;right:-9px;top:-8px;bottom:-32px;background:#d2a96a;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 11px),0 100%)}$F .hb .cd b{color:#1e3c3e;opacity:.75}$F .hb .cd span{color:#1e3c3e}', tierBg(['#a84a3b', '#ab5a46', '#266874', '#1e3c3e']),
       '$F .hb .lt,$F .hb .rt{background:none}$F .hb .cd span{font-family:' + SERIF + ';font-weight:600}$F .hb b{opacity:.8}',
       /* level cards as rosettes (first mockup) */
       '$P .lvc{display:flex;justify-content:space-around;padding:12px 16px 2px}$P .lc{flex:none;width:92px;display:flex;flex-direction:column;align-items:center}$P .lc b{order:0;display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:50%;border:5px double #3e8683;background:#fff;color:#1e3c3e;font:600 14px ' + SERIF + ';box-shadow:0 0 0 3px #fbf8f0,0 0 0 4px #e4dcc7;margin:4px 0 0}',
@@ -1925,7 +1926,7 @@
     '.leg{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}',
     '.chip{padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}',
     '.cat{display:flex;align-items:center;gap:6px;margin:6px 0}',
-    '.cat .nm{width:74px;font-size:11px;font-weight:700;color:#1e3c3e}',
+    '.cat .nm{width:46px;font-size:11px;font-weight:700;color:#1e3c3e}',
     '.cat .bars{flex:1;background:#f6f9f9;border-radius:3px}',
     '.bar{height:11px;line-height:11px;font-size:8px;padding-left:3px;box-sizing:border-box;overflow:hidden;white-space:nowrap;border-radius:0 3px 3px 0}',
     '.brow{display:flex;align-items:center;gap:4px;margin:1px 0}.brow .bt{flex:1;min-width:0}',
@@ -2262,7 +2263,7 @@
       w.appendChild(sel);
     } else w.appendChild(el('div', { class: 'note', text: 'Open other horses of this breed once, and they can be added here.' }));
     w.appendChild(el('div', { class: 'note', text: 'Bars: share of the breed top (= 100 %), scale from 60 %. Small numbers: the values.' }));
-    const mLab = ['Conformation', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
+    const mLab = ['Confo', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
     const f = [function (h) { return h.conf; }, function (h) { return h.gp; }, function (h) { return (Number(h.gp) / 10 + Number(h.conf)) / 2; }];
     const line = function (top, g) {      // one value per horse: top, this horse, foal, unborn foal, then the compared horses
       const l = [{ v: top, color: COL.top, name: 'Breed top' }, { v: g(sh[0].inp), color: sh[0].color, name: sh[0].name }];
@@ -2362,7 +2363,6 @@
     const gAl = geneInfo(a);
     const confAuto = S.confSource === 'maxRange' ? a.confMaxRange : a.confAllTime;
 
-    f.appendChild(el('div', { class: 'sec', text: 'Usually entered by hand' }));
     (function () {
       const cb = el('input', { type: 'checkbox' }); cb.checked = !!rec.manual.cleanLines;
       cb.addEventListener('change', function () { if (cb.checked) rec.manual.cleanLines = true; else delete rec.manual.cleanLines; saveRec(rec); renderResult(); });
@@ -2931,8 +2931,8 @@
     if (d) {   // wide bar layout: left levels, centre prices, right best discipline
       const sm = function (k, v, hl, sub) { return el('div', { class: 'sm' + (hl ? ' hl' : '') }, [el('b', { text: k }), el('span', { text: v })]); };
       const cards = el('div', { class: 'cards' }, [el('div', { class: 'cd' }, [el('b', { text: 'STARTING BID' }), el('span', { text: d.sb })])]);
+      if (d.stud) cards.appendChild(el('div', { class: 'cd' }, [el('b', { text: 'STUD FEE' }), el('span', { text: d.stud })]));   // stud fee always in the middle
       if (d.bo != null) cards.appendChild(el('div', { class: 'cd' }, [el('b', { text: 'BUY OUT' }), el('span', { text: d.bo })]));
-      if (d.stud) cards.appendChild(el('div', { class: 'cd' }, [el('b', { text: 'STUD FEE' }), el('span', { text: d.stud })]));
       const mid = el('div', { class: 'mid' }, [cards]);
       const rt = el('div', { class: 'rt' }, [sm('BT', d.bt, d.hlB)].concat(d.disc ? [sm('DISCIPLINE', d.disc.abbr + ' ' + d.disc.pct, d.disc.hl)] : []));
       ui.fab.appendChild(el('div', { class: 'hb' }, [el('div', { class: 'lt' }, [sm('CONFO', d.confRaw, d.hlC), sm('GP', d.gpRaw, d.hlG)]), mid, rt]));
