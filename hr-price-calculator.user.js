@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.9.2
+// @version      1.9.3
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.9.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.9.3' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -242,7 +242,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.9.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.9.3 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1757,34 +1757,34 @@
     /* look: a little more air and colour (later rules win) */
     '#panel{border-radius:12px;border-color:#8fb0ae}',
     '.hd{padding:10px 12px;background:linear-gradient(135deg,#1e3c3e,#266874)}.hd b{font-size:14px}',
-    '.tabs{background:#e9f1f1}.tab{padding:10px 2px}.tab.on{border-bottom-color:#3e8683;color:#1e3c3e}',
-    '.res{padding:12px 14px 14px;background:linear-gradient(#f2f8f8,#fff)}.res .r{margin:7px 0}.res .big{color:#1e3c3e}',
+    '.tabs{background:#f6f3ec;border-bottom:1px solid #ddd8cc}.tab{padding:10px 2px}.tab.on{background:transparent;border-bottom-color:#3e8683;color:#1e3c3e}',
+    '.res{padding:12px 14px 14px;background:#fff}.res .r{margin:7px 0}.res .big{color:#1e3c3e}',
     '.inw,.cv,.dsc,.bkw,.mx{padding:10px 14px 16px}',
-    '.hlp{padding:8px 14px 18px}.hlp h4{margin:18px 0 4px;color:#266874;border-bottom-color:#cfe0df}',
-    '.sec{margin:16px 0 6px;padding:4px 9px;background:#eaf3f3;border-left:3px solid #3e8683;border-radius:0 5px 5px 0;color:#266874}',
-    '.sec.big{background:#266874;color:#fff;border-left:0;border-radius:6px;padding:6px 10px;margin-top:6px;font-size:14px}',
-    '.cin{background:#eef5f5;padding:7px 9px;margin:8px 0 4px;color:#4f605f}',
+    '.hlp{padding:8px 14px 18px}.hlp h4{margin:20px 0 6px;color:#266874;border-bottom-color:#ddd8cc}',
+    '.sec{margin:20px 0 8px;padding:0 0 4px;background:none;border:0;border-bottom:1px solid #ddd8cc;border-radius:0;color:#266874}',
+    '.sec.big{background:none;color:#1e3c3e;border-bottom:2px solid #ddd8cc;padding:0 0 4px;margin-top:8px;font-size:15px}',
+    '.cin{background:none;padding:0;border-radius:0;margin:6px 0 10px;color:#6a7977}',
     '.row{margin:9px 0}.row input,.row select{padding:7px 6px;border-radius:6px}',
     '.row input.man,.row select.man{background:#fdeee3;border-color:#e3a58e}',
     '.hint{margin:0 0 8px;color:#6a7977}',
     '.chk{padding:6px 0}',
     '.ch{margin:18px 0 4px}.ch b{background:#3e8683}.chint{margin-bottom:6px}',
-    'table.cs td{padding:5px 6px}table.cs tr.tot td{background:#eaf3f3}',
-    'table.dt th,table.dt td{padding:7px 5px}table.dt th{color:#266874;border-bottom:1px solid #cfe0df}',
-    'table.bk th{color:#266874;padding:5px 3px}table.bk td{padding:7px 4px}table.bk td.me{background:#e1efee}table.bk tr.bsec td{background:#eaf3f3;color:#266874;padding:5px 6px}',
-    '.seg{border-color:#3e8683;margin:0 0 10px}.sg{padding:8px 4px;color:#266874}.sg.on{background:#3e8683;color:#fff}',
+    'table.cs td{padding:5px 6px}table.cs tr.tot td{background:none;border-top:1px solid #ddd8cc}',
+    'table.dt th,table.dt td{padding:7px 5px}table.dt th{color:#266874;border-bottom:1px solid #ddd8cc}',
+    'table.bk th{color:#266874;padding:5px 3px;border-bottom-color:#ddd8cc}table.bk td{padding:7px 4px;border-bottom-color:#eee9de}table.bk td.me{background:#f6f3ec}table.bk tr.bsec td{background:none;color:#266874;padding:14px 4px 4px;border-bottom:1px solid #ddd8cc}',
+    '.seg{border-color:#3e8683;margin:0 0 12px}.sg{padding:8px 4px;color:#266874}.sg.on{background:#3e8683;color:#fff}',
     '.mxsel,select.addh{padding:8px;border-radius:6px;margin-bottom:10px}',
     'button{padding:8px 12px;border-color:#3e8683;color:#266874;border-radius:6px}',
     '.bkhint{margin:0 0 12px}',
     '.bkbt{display:flex;gap:10px;margin:14px 0 6px}.bkcol{flex:1;min-width:0;display:flex;flex-direction:column}',
-    'button.bkb{width:100%;margin:0;padding:10px 6px;font-weight:700;background:#eaf3f3}',
-    'button.bkb.warn2{border-color:#cb775f;color:#a4513d;background:#fdf1ec}',
+    'button.bkb{width:100%;margin:0;padding:10px 6px;font-weight:700;background:#fff}',
+    'button.bkb.warn2{border-color:#cb775f;color:#a4513d}',
     '.bkd{font-size:11px;line-height:1.35;color:#6a7977;margin-top:6px}',
-    '.cl{margin:2px 0 10px}.cr{gap:8px;margin:0;padding:8px 0;border-bottom:1px solid #e6eeee}.cr:last-child{border-bottom:0}',
+    '.cl{margin:2px 0 10px}.cr{gap:8px;margin:0;padding:8px 0;border-bottom:1px solid #eee9de}.cr:last-child{border-bottom:0}',
     'button.pin{padding:3px 10px}button.pin.on{background:#3e8683;border-color:#3e8683}',
     '.leg{gap:6px;margin:6px 0 10px}.note{margin:4px 0 12px;color:#6a7977}',
-    '.cat{margin:14px 0}.cat .bars{padding:3px 0;background:#f2f7f7}.brow{margin:2px 0}.bar{height:12px;line-height:12px}',
-    '.ft{padding:9px 14px;background:#f4f8f8}',
+    '.cat{margin:14px 0}.cat .bars{padding:3px 0;background:none}.brow{margin:2px 0}.bar{height:12px;line-height:12px}',
+    '.ft{padding:9px 14px;background:#f6f3ec;border-top-color:#ddd8cc}',
     '.warn{margin:8px 14px}'
   ].join('');
 
@@ -1843,7 +1843,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.9.2 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.9.3 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -1889,7 +1889,7 @@
     lead('Price:', 'the prices, any warnings and, below them, \u201cInputs\u201d: all values of the horse, filled in by themselves. What you usually have to type in comes first (see below).');
     lead('Details:', 'how each price came about, step by step.');
     lead('Disciplines:', 'all disciplines in the order of their level, with percentages.');
-    lead('Compare:', 'this horse next to the best values in the game. Add other horses of the same breed to compare them, for example the sire of a foal or several foals to decide which one to keep. Tap a name to open the horse. \u201cPinned\u201d keeps a horse when you open the next one, \u201cTemporary\u201d removes it then.');
+    lead('Compare:', 'this horse next to the breed top. Add other horses of the same breed to compare them, for example the sire of a foal or several foals to decide which one to keep. Tap a name to open the horse. \u201cPinned\u201d keeps a horse when you open the next one, \u201cTemporary\u201d removes it then.');
     lead('Records:', 'the record book: the best three mares and the best three stallions of each breed for conformation, GP, BT and every discipline, with a link to each horse. Geldings are not counted. It fills while you open horses and from the shared record file, so all your devices end up with the same list. Equal values are decided by the other values (conformation: BT, then GP; GP: BT, then conformation; BT: conformation, then GP; disciplines: the discipline GP).');
     h('Changing a value for one horse');
     para('Under “Inputs” (Price tab) everything is filled in by itself. Tap a field to type your own value for this horse only. “Clear my overrides for this horse” sets everything back. The breed can be picked there as well if it was not recognised. Hidden genes (Sooty, Flaxen …) cannot be seen on the page, so add them by hand in the gene list. Visible colour genes come from the Colour tab of the horse.');
@@ -1941,7 +1941,7 @@
     const dLab = S.disciplines.map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }), dTop = S.disciplines.map(function (x) { return x.top; });
     const dVal = function (h) { return S.disciplines.map(function (_, i) { return isNum(h.disc[i]) ? Number(h.disc[i]) : null; }); };
     ui.discWrap.appendChild(radarChart(dLab, seriesFor(dd, dVal, dTop)));
-    ui.discWrap.appendChild(el('div', { class: 'note', text: 'Ratio to the game top (outer ring = 100 %). The scale starts at 60 %.' }));
+    ui.discWrap.appendChild(el('div', { class: 'note', text: 'Ratio to the breed top (outer ring = 100 %). The scale starts at 60 %.' }));
   }
 
   /* tab "Charts": the same comparisons as the spreadsheet - everything as % of the game top (top = 100), scale from 60 %, no numbers on the axis */
@@ -2053,17 +2053,11 @@
       sel.addEventListener('change', function () { if (sel.value) { cmpAdd(sel.value); renderChartView(); } });
       w.appendChild(sel);
     } else w.appendChild(el('div', { class: 'note', text: 'Open other horses of this breed once, and they can be added here.' }));
-    const leg = el('div', { class: 'leg' });
-    const chip = function (text, bg, dark) { leg.appendChild(el('span', { class: 'chip', text: text, style: 'background:' + bg + ';color:' + (dark ? '#1e3c3e' : '#fff') })); };
-    chip('Top value (= level 10)', COL.top, true);
-    if (d.foal) chip('Foal at foot', COL.foal, true);
-    if (d.sire) chip('Unborn foal (average)', COL.unb, false);
-    w.appendChild(leg);
-    w.appendChild(el('div', { class: 'note', text: 'Bars: share of the best value in the game (= 100 %), scale from 60 %. Small numbers: the values.' }));
+    w.appendChild(el('div', { class: 'note', text: 'Bars: share of the breed top (= 100 %), scale from 60 %. Small numbers: the values.' }));
     const mLab = ['Conformation', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
     const f = [function (h) { return h.conf; }, function (h) { return h.gp; }, function (h) { return (Number(h.gp) / 10 + Number(h.conf)) / 2; }];
     const line = function (top, g) {      // one value per horse: top, this horse, foal, unborn foal, then the compared horses
-      const l = [{ v: top, color: COL.top, name: 'Game top' }, { v: g(sh[0].inp), color: sh[0].color, name: sh[0].name }];
+      const l = [{ v: top, color: COL.top, name: 'Breed top' }, { v: g(sh[0].inp), color: sh[0].color, name: sh[0].name }];
       if (d.foal) l.push({ v: g(d.foal), color: COL.foal, name: 'Foal at foot' });
       if (d.sire) l.push({ v: avgOf(g(d.main), g(d.sire)), color: COL.unb, name: 'Unborn foal' });
       sh.slice(1).forEach(function (m) { l.push({ v: g(m.inp), color: m.color, name: m.name }); });
