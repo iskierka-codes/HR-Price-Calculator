@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.10.0
+// @version      1.10.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.10.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.10.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.10.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.10.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -249,7 +249,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.10.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.10.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1650,7 +1650,7 @@
   /* ---------- UI ---------- */
   /* ---------- design styles (selectable in the footer) ---------- */
   const SERIF = "Georgia,'Times New Roman',serif", SANS = "Roboto,'Segoe UI',Arial,sans-serif", DISPLAY = "'Arial Black','Helvetica Neue',Arial,sans-serif";
-  const waveBg = function (hex) { return 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%274%27%3E%3Cpath d=%27M0 2 Q2.5 0 5 2 T10 2%27 fill=%27none%27 stroke=%27%23' + hex + '%27 stroke-width=%271.4%27/%3E%3C/svg%3E") repeat-x bottom/10px 4px'; };
+  const waveBg = function (hex) { return 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%276%27%3E%3Cpath d=%27M-6 3 Q-3 0 0 3 T6 3 T12 3 T18 3%27 fill=%27none%27 stroke=%27%23' + hex + '%27 stroke-width=%271.3%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") repeat-x left bottom/12px 6px'; };
   const WAVE = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2770%27 height=%277%27%3E%3Cpath d=%27M0 4 Q9 0 18 4 T36 4 T54 4 T72 4%27 fill=%27none%27 stroke=%27%23d2a96a%27 stroke-width=%272%27/%3E%3C/svg%3E")';
   const THEMES = [['classic', 'Classic'], ['boho', 'Boho Waves'], ['pop', 'Sticker pop'], ['banner', 'Banner'], ['night', 'Night stable'], ['line', 'Clean line'], ['terrazzo', 'Terrazzo'], ['editorial', 'Editorial']];
   /* settings page (overlay with an iframe): tokens per style, the shim reads them through window.__hrpcOptTheme */
@@ -1729,7 +1729,7 @@
       '$F.hbar{border:0;border-radius:0 0 22px 22px;color:#26403f}', tierBg(['#f8f2e6', '#f8f2e6', '#f8f2e6', '#f8f2e6']),
       '$F[data-tier="top"]{box-shadow:inset 0 -3px 0 #b35f48}$F[data-tier="high"]{box-shadow:inset 0 -3px 0 #cb775f}$F[data-tier="mid"]{box-shadow:inset 0 -3px 0 #2f7480}$F[data-tier="base"]{box-shadow:inset 0 -3px 0 #8db4aa}',
       '$F .hb .lt,$F .hb .rt{background:none}$F .hb .mid{border:0;background:none}$F .hb b{color:#8a7f69;opacity:1}$F .hb span{color:#1e3c3e}$F .hb .sm span{font-family:' + SERIF + ';font-weight:600}$F .hb .cards{gap:4px;padding:0 3px}$F .hb .cd{flex:1 1 auto;padding:5px 7px 4px;border-radius:30px 30px 10px 10px;background:#efe6d3}$F .hb .cd span{font-family:' + SERIF + ';font-weight:600}',
-      '$F .hb .lt,$F .hb .rt{padding-top:13px}$F .hb .sm span,$F .hb .cd span{line-height:17px}$F .hb .sm span{display:block;width:fit-content;margin:0 auto;font-size:calc(var(--sf,10px) * 1.2)}$F .hb .sm.hl span{font-weight:700;padding-bottom:3px}$F[data-tier="top"] .hb .sm.hl span{color:#a4513d;background:' + waveBg('b35f48') + '}$F[data-tier="high"] .hb .sm.hl span{color:#b5573f;background:' + waveBg('cb775f') + '}$F[data-tier="mid"] .hb .sm.hl span{color:#2f7480;background:' + waveBg('2f7480') + '}$F[data-tier="base"] .hb .sm.hl span{color:#4d7f77;background:' + waveBg('8db4aa') + '}'
+      '$F .hb .lt,$F .hb .rt{padding-top:13px}$F .hb .sm span,$F .hb .cd span{line-height:17px}$F .hb .sm span{display:block;width:fit-content;margin:0 auto;font-size:calc(var(--sf,10px) * 1.2)}$F .hb .sm.hl span{font-weight:700;padding-bottom:4px}$F[data-tier="top"] .hb .sm.hl span{color:#a4513d;background:' + waveBg('b35f48') + '}$F[data-tier="high"] .hb .sm.hl span{color:#b5573f;background:' + waveBg('cb775f') + '}$F[data-tier="mid"] .hb .sm.hl span{color:#2f7480;background:' + waveBg('2f7480') + '}$F[data-tier="base"] .hb .sm.hl span{color:#4d7f77;background:' + waveBg('8db4aa') + '}'
     ]),
     /* 2 Sticker pop */
     TH('pop', [
@@ -2038,7 +2038,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-          document.createTextNode(' · v1.10.0 · '), (ui.ftBreed = document.createElement('span'))]),
+          document.createTextNode(' · v1.10.1 · '), (ui.ftBreed = document.createElement('span'))]),
         (ui.stSel = el('select', { class: 'stsel', title: 'Design', onchange: function () { applyTheme(ui.stSel.value, true); } },
           THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))
       ])
