@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.9.0
+// @version      1.9.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.9.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.9.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -242,7 +242,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.9.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.9.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1309,6 +1309,7 @@
     let n = 0; Object.keys(book.breeds).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { Object.keys(book.breeds[b][sx] || {}).forEach(function (k) { n += book.breeds[b][sx][k].length; }); }); });
     return n;
   };
+  let bookMsg = '', bookReset = false;
   function renderBookView() {
     if (tab !== 'book') return;
     const w = ui.bookWrap; w.textContent = '';
@@ -1316,7 +1317,25 @@
     Object.keys(P.normalizeStore(rawStore).breeds).forEach(function (n) { nameSet[n] = 1; });          // breeds set up on this device
     try { (window.__hrpcSharedBreeds ? window.__hrpcSharedBreeds() : []).forEach(function (n) { nameSet[n] = 1; }); } catch (e) { /* ignore */ }   // breeds of the shared file
     const breeds = Object.keys(nameSet).sort();
-    if (!breeds.length) { w.appendChild(el('div', { class: 'cin', text: 'The record book fills itself while you open horses (mares and stallions only, no geldings) and with the shared record file. Nothing here yet.' })); return; }
+    w.appendChild(el('div', { class: 'bkhint', text: 'The best three horses of each value, filled while you open horses and from the shared record file. Mares and stallions only, no geldings. Tap a value to open the horse.' }));
+    const foot = function () {
+      try { const inf = window.__hrpcSharedInfo && window.__hrpcSharedInfo(); if (inf) w.appendChild(el('div', { class: 'bkhint', text: inf })); } catch (e) { /* ignore */ }
+      if (chrome.hrpcShared && chrome.hrpcReport) {
+        const row = el('div', { class: 'bkbt' });
+        row.appendChild(el('button', { text: 'Load record file now', title: 'Fetches the record file and adds its entries; the better value stays', onclick: function () {
+          bookMsg = 'Loading ...'; renderBookView(); const t0 = chrome.hrpcShared.get().fetched || 0;
+          chrome.hrpcShared.check(function () { const ok = (chrome.hrpcShared.get().fetched || 0) > t0; if (ok) { bookStamp = 0; bookMergeShared(); } bookMsg = ok ? 'Record file loaded.' : 'The record file could not be loaded (switched off in the settings, or no connection). Nothing was changed.'; renderBookView(); });
+        } }));
+        const rb = el('button', { text: bookReset ? 'Tap again to reset' : 'Reset to record file', title: 'Throws away the record book of this device and builds it from the record file', onclick: function () {
+          if (!bookReset) { bookReset = true; renderBookView(); setTimeout(function () { if (bookReset) { bookReset = false; renderBookView(); } }, 4000); return; }
+          bookReset = false; bookMsg = 'Loading ...'; renderBookView();
+          chrome.hrpcReport.rebuildBook(function (n) { bookMsg = n < 0 ? 'The record file could not be loaded or has no record book yet. Nothing was changed.' : 'Done: ' + n + ' entries from the record file.'; renderBookView(); });
+        } });
+        row.appendChild(rb); w.appendChild(row);
+        if (bookMsg) w.appendChild(el('div', { class: 'bkhint', text: bookMsg }));
+      }
+    };
+    if (!breeds.length) { w.appendChild(el('div', { class: 'bkhint', text: 'Nothing here yet.' })); foot(); return; }
     if (!bookView.breed || breeds.indexOf(bookView.breed) < 0) bookView.breed = breeds.indexOf(breedInfo.breed) >= 0 ? breedInfo.breed : breeds[0];
     const rec = horses[curId], mySex = rec ? (rec.manual.sex || rec.auto.sex) : null;
     if (!bookView.sex) bookView.sex = mySex === 'Stallion' ? 'Stallion' : 'Mare';
@@ -1343,8 +1362,7 @@
       t.appendChild(tr);
     });
     w.appendChild(t);
-    w.appendChild(el('div', { class: 'cin', text: 'Best values of horses opened with this tool and of the shared record file. Tap a value to open the horse.' }));
-    try { const inf = window.__hrpcSharedInfo && window.__hrpcSharedInfo(); if (inf) w.appendChild(el('div', { class: 'cin', text: inf })); } catch (e) { /* ignore */ }
+    foot();
   }
 
   /* ---------- reading the page ---------- */
@@ -1643,7 +1661,8 @@
     '#fab.stack .sep{display:none}#fab.stack .bo{display:block}',
     '#fab .l2{display:block;font-size:11px;font-weight:400;color:rgba(255,255,255,.82);margin-top:1px;overflow-wrap:break-word}',
     '#panel{position:fixed;right:8px;bottom:76px;z-index:2147483647;width:min(94vw,410px);max-height:78vh;overflow:auto;background:#fff;color:#111;border:1px solid #9fb3b2;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);font-size:13px}',
-    '.hd{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#1e3c3e;color:#fff;position:sticky;top:0;z-index:2}',
+    '.top{position:sticky;top:0;z-index:3;background:#fff}',
+    '.hd{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#1e3c3e;color:#fff}',
     '.hd b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%}',
     '.x{cursor:pointer;padding:2px 8px;font-size:16px}',
     '.res{padding:8px 10px;border-bottom:1px solid #ddd8cc}',
@@ -1654,6 +1673,8 @@
     '.res .sub{color:#5b6866;font-size:11px;text-align:right;margin:-2px 0 4px}',
     '.dsc{padding:8px 10px}',
     '.bkw{padding:8px 10px}',
+    '.bkhint{font-size:11.5px;color:#5b6866;line-height:1.4;margin:0 0 10px}',
+    '.bkbt{margin:6px 0 4px}',
     '.seg{display:flex;margin:0 0 6px;border:1px solid #1e3c3e;border-radius:5px;overflow:hidden}',
     '.sg{flex:1;text-align:center;padding:6px 4px;cursor:pointer;font-weight:700;color:#1e3c3e;background:#fff}',
     '.sg.on{background:#1e3c3e;color:#fff}',
@@ -1681,7 +1702,7 @@
     '.cin{font-size:11px;color:#5b6b6a;background:#f3f6f6;border-radius:6px;padding:5px 7px;margin:4px 0 2px;line-height:1.35}',
     '.ch{display:flex;align-items:center;gap:6px;margin:10px 0 2px;font-weight:700;color:#1e3c3e;font-size:12.5px}',
     '.ch b{background:#1e3c3e;color:#fff;border-radius:50%;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px}',
-    '.chint{font-size:11px;color:#7a8786;margin:0 0 3px 23px;line-height:1.3}',
+    '.chint{font-size:11px;color:#7a8786;margin:0 0 3px 0;line-height:1.3}',
     'table.cs td{padding:3px 3px 3px 6px}',
     'table.cs tr.tot td{font-weight:700;border-top:1px solid #c9d3d2;border-bottom:none;background:#f3f6f6}',
     'table.cs td.hi{font-weight:700}',
@@ -1716,12 +1737,13 @@
     '.cat{display:flex;align-items:center;gap:6px;margin:6px 0}',
     '.cat .nm{width:74px;font-size:11px;font-weight:700;color:#1e3c3e}',
     '.cat .bars{flex:1;background:#f6f9f9;border-radius:3px}',
-    '.bar{height:7px;border-radius:0 3px 3px 0}',
+    '.bar{height:11px;line-height:11px;font-size:8px;padding-left:3px;box-sizing:border-box;overflow:hidden;white-space:nowrap;border-radius:0 3px 3px 0}',
     '.brow{display:flex;align-items:center;gap:4px;margin:1px 0}.brow .bt{flex:1;min-width:0}',
     '.bv{width:40px;text-align:right;font-size:9px;line-height:9px;color:#9aa6a4}',
     '.cl{margin:0 0 6px}.cr{display:flex;align-items:center;gap:6px;margin:3px 0}',
     '.sw{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}',
-    '.cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#1e3c3e}',
+    '.cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#1e3c3e;text-decoration:none}',
+    'a.tl{color:#1e3c3e;text-decoration:none}',
     'button.pin{margin:0;padding:2px 8px;font-size:11px;border-radius:10px;color:#5b6866;border-color:#b9c7c6}',
     'button.pin.on{background:#1e3c3e;color:#fff;border-color:#1e3c3e}',
     'button.xb{margin:0;padding:1px 6px;font-size:11px;border-color:#d4dcdb;color:#7b8886}.xx{width:24px;flex:none}',
@@ -1729,7 +1751,7 @@
     '.stk{display:flex;height:26px;border-radius:5px;overflow:hidden;margin:4px 0}',
     '.stk span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}',
     '.note{font-size:11px;color:#5b6866;margin:2px 0 6px}',
-    '.ft{padding:6px 10px;font-size:11px;color:#5b6866}',
+    '.ft{padding:6px 10px;font-size:11px;color:#5b6866;position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid #ddd8cc}',
     '.ft a{color:#1e3c3e;text-decoration:underline;cursor:pointer}'
   ].join('');
 
@@ -1760,6 +1782,7 @@
     pillRoot.appendChild(ui.fab);
     ui.title = el('b', { text: 'Price' });
     ui.panel = el('div', { id: 'panel' }, [
+      el('div', { class: 'top' }, [
       el('div', { class: 'hd' }, [ui.title, el('span', { class: 'x', text: '✕', onclick: function () { open = false; applyOpen(); } })]),
       el('div', { class: 'tabs' }, [
         (ui.tabPrice = el('span', { class: 'tab on', text: 'Price', onclick: function () { showTab('price'); } })),
@@ -1768,7 +1791,7 @@
         (ui.tabCharts = el('span', { class: 'tab', text: 'Compare', onclick: function () { showTab('charts'); } })),
         (ui.tabBook = el('span', { class: 'tab', text: 'Records', onclick: function () { showTab('book'); } })),
         (ui.tabHelp = el('span', { class: 'tab help', text: '?', title: 'Help', onclick: function () { showTab('help'); } }))
-      ]),
+      ])]),
       (ui.main = el('div', null, [
         (ui.result = el('div', { class: 'res' })),
         (ui.warn = el('div')),
@@ -1787,7 +1810,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.9.0 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.9.1 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -1833,7 +1856,7 @@
     lead('Price:', 'the prices, any warnings and, below them, \u201cInputs\u201d: all values of the horse, filled in by themselves. What you usually have to type in comes first (see below).');
     lead('Details:', 'how each price came about, step by step.');
     lead('Disciplines:', 'all disciplines in the order of their level, with percentages.');
-    lead('Compare:', 'this horse next to the best values in the game (top = 100 %), with the real values in small grey numbers. You can add other horses of the same breed to compare them (for example the sire of a foal, or several foals to decide which one to keep). The switch next to each horse decides: \u201cPinned\u201d stays when you open another horse, \u201cTemporary\u201d goes away with the next horse. Pin the horse you are looking at, open the next one, and so on.');
+    lead('Compare:', 'this horse next to the best values in the game. Add other horses of the same breed to compare them, for example the sire of a foal or several foals to decide which one to keep. Tap a name to open the horse. \u201cPinned\u201d keeps a horse when you open the next one, \u201cTemporary\u201d removes it then.');
     lead('Records:', 'the record book: the best three mares and the best three stallions of each breed for conformation, GP, BT and every discipline, with a link to each horse. Geldings are not counted. It fills while you open horses and from the shared record file, so all your devices end up with the same list. Equal values are decided by the other values (conformation: BT, then GP; GP: BT, then conformation; BT: conformation, then GP; disciplines: the discipline GP).');
     h('Changing a value for one horse');
     para('Under “Inputs” (Price tab) everything is filled in by itself. Tap a field to type your own value for this horse only. “Clear my overrides for this horse” sets everything back. The breed can be picked there as well if it was not recognised. Hidden genes (Sooty, Flaxen …) cannot be seen on the page, so add them by hand in the gene list. Visible colour genes come from the Colour tab of the horse.');
@@ -1902,13 +1925,13 @@
     }
     return out;
   }
-  /* one category: one line per horse = bar (share of the game top) and, small and light on the right, the value itself */
+  /* one category: one line per horse, highest value first = bar (share of the game top) with the name inside and, small and light on the right, the value itself */
+  function inkOn(hex) { const n = parseInt(String(hex).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1e3c3e' : '#fff'; }
   function chartRow(label, top, list, dec) {
     const bars = el('div', { class: 'bars' });
-    list.forEach(function (x) {
-      if (!isNum(x.v) || !(top > 0)) return;
+    list.filter(function (x) { return isNum(x.v) && top > 0; }).sort(function (a, b) { return b.v - a.v; }).forEach(function (x) {
       bars.appendChild(el('div', { class: 'brow' }, [
-        el('div', { class: 'bt' }, [el('div', { class: 'bar', style: 'width:' + chartWidth(x.v / top * 100).toFixed(1) + '%;background:' + x.color })]),
+        el('div', { class: 'bt' }, [el('div', { class: 'bar', style: 'width:' + chartWidth(x.v / top * 100).toFixed(1) + '%;background:' + x.color + ';color:' + inkOn(x.color), text: x.name || '' })]),
         el('span', { class: 'bv', text: Number(x.v).toFixed(dec) })]));
     });
     return el('div', { class: 'cat' }, [el('span', { class: 'nm', text: label }), bars]);
@@ -1986,7 +2009,7 @@
       const pb = el('button', { class: 'pin' + (pinned ? ' on' : ''), text: pinned ? 'Pinned' : 'Temporary', title: pinned ? 'Stays when you open another horse. Tap to let it go with the next horse.' : 'Goes away with the next horse. Tap to keep it.',
         onclick: function () { cmpToggle(m.id); renderChartView(); } });
       lst.appendChild(el('div', { class: 'cr' }, [el('span', { class: 'sw', style: 'background:' + m.color }),
-        el('span', { class: 'cn', text: (m.main ? 'This horse: ' : '') + m.name }), pb,
+        el('a', { class: 'cn', href: 'https://www.horsereality.com/horses/' + m.id + '/', target: '_blank', rel: 'noopener', title: 'Open the horse', text: (m.main ? 'This horse: ' : '') + m.name }), pb,
         m.main ? el('span', { class: 'xx' }) : el('button', { class: 'xb', text: '✕', title: 'Remove', onclick: function () { cmpRemove(m.id); renderChartView(); } })]));
     });
     w.appendChild(lst);
@@ -2003,14 +2026,14 @@
     if (d.foal) chip('Foal at foot', COL.foal, true);
     if (d.sire) chip('Unborn foal (average)', COL.unb, false);
     w.appendChild(leg);
-    w.appendChild(el('div', { class: 'note', text: 'Bars show the ratio to the game top (top = 100 %, scale from 60 %); the small numbers are the values. Foal and unborn foal of this horse only when the switch is on and the horse has been opened once.' }));
+    w.appendChild(el('div', { class: 'note', text: 'Bars: share of the best value in the game (= 100 %), scale from 60 %. Small numbers: the values.' }));
     const mLab = ['Conformation', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
     const f = [function (h) { return h.conf; }, function (h) { return h.gp; }, function (h) { return (Number(h.gp) / 10 + Number(h.conf)) / 2; }];
     const line = function (top, g) {      // one value per horse: top, this horse, foal, unborn foal, then the compared horses
-      const l = [{ v: top, color: COL.top }, { v: g(sh[0].inp), color: sh[0].color }];
-      if (d.foal) l.push({ v: g(d.foal), color: COL.foal });
-      if (d.sire) l.push({ v: avgOf(g(d.main), g(d.sire)), color: COL.unb });
-      sh.slice(1).forEach(function (m) { l.push({ v: g(m.inp), color: m.color }); });
+      const l = [{ v: top, color: COL.top, name: 'Game top' }, { v: g(sh[0].inp), color: sh[0].color, name: sh[0].name }];
+      if (d.foal) l.push({ v: g(d.foal), color: COL.foal, name: 'Foal at foot' });
+      if (d.sire) l.push({ v: avgOf(g(d.main), g(d.sire)), color: COL.unb, name: 'Unborn foal' });
+      sh.slice(1).forEach(function (m) { l.push({ v: g(m.inp), color: m.color, name: m.name }); });
       return l;
     };
     mLab.forEach(function (lab, k) { w.appendChild(chartRow(lab, mTop[k], line(mTop[k], function (h) { return h ? f[k](h) : null; }), mDec[k])); });
@@ -2031,7 +2054,7 @@
           sb = P.shortPrice(r.sb, S); bo = P.shortPrice(r.bo, S);
           if (b.best) bd = (ABBR[b.best.name] || b.best.name.slice(0, 2).toUpperCase()) + ' ' + b.best.pct.toFixed(1) + '%';
         } catch (e) { /* ignore */ }
-        t.appendChild(el('tr', null, [el('td', null, [el('span', { class: 'sw', style: 'background:' + m.color }), document.createTextNode(' ' + m.name)]),
+        t.appendChild(el('tr', null, [el('td', null, [el('span', { class: 'sw', style: 'background:' + m.color }), document.createTextNode(' '), el('a', { class: 'tl', href: 'https://www.horsereality.com/horses/' + m.id + '/', target: '_blank', rel: 'noopener', text: m.name })]),
           el('td', { class: 'n', text: sb }), el('td', { class: 'n', text: bo }), el('td', { class: 'n', text: bd })]));
       });
       w.appendChild(t);
@@ -2770,10 +2793,10 @@
     t.appendChild(row2('Colour genes  ' + sp(m.genePct) + (m.geneParts.length ? '  (' + m.geneParts.map(function (x) { return x.symbol + (x.alleles > 1 ? '²' : ''); }).join(', ') + ')' : ''), m.genePct ? sg(m.base * m.genePct) : '–'));
     t.appendChild(row2('Inbreeding (COI)  ' + (m.coiPct ? '−' + pc(m.coiPct) : '0%'), m.coiPct ? sg(m.coiAmt) : '–', m.coiAmt < 0 ? 'neg' : ''));
     if (m.cleanFactor !== 1) t.appendChild(row2('Clean lines  ×' + m.cleanFactor, 'price ×' + m.cleanFactor));
-    tot(t, 'Own value', fmt(m.own));
+    tot(t, 'Value of the horse', fmt(m.own));
 
     t = sect('5', 'Result');
-    t.appendChild(row2('Own value', fmt(m.own)));
+    t.appendChild(row2('Value of the horse', fmt(m.own)));
     if (r.foalAdd) t.appendChild(row2('+ Foal at foot', sg(r.foalAdd)));
     if (r.pregAdd) t.appendChild(row2('+ Pregnancy' + (c.ctx.method === 'Stud fee' ? ' (stud fee)' : ' (average)'), sg(r.pregAdd)));
     tot(t, 'Starting Bid', fmt(r.sb));
