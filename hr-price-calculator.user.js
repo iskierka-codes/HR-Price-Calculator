@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.2.1
+// @version      1.2.3
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -45,7 +45,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.2.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.2.3' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -110,7 +110,7 @@
     const fd = [];
     fd.push(FORM_ENTRY.breed + '=' + encodeURIComponent(breed)); fd.push(FORM_ENTRY.record + '=' + encodeURIComponent(it.label));
     fd.push(FORM_ENTRY.value + '=' + encodeURIComponent(String(it.value))); fd.push(FORM_ENTRY.link + '=' + encodeURIComponent(url));
-    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.1'));
+    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.3'));
     const body = fd.join('&'), target = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/formResponse';
     const ok = function () { const s = reportState(); s.sent[breed + '|' + it.key] = Math.max(s.sent[breed + '|' + it.key] || 0, it.value); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -120,38 +120,53 @@
     } catch (e) { fail(); }
   }
   function reportBanner(breed, items, url) {
-    let box = document.getElementById('hrpc-report');
-    if (box) box.remove();
-    box = document.createElement('div'); box.id = 'hrpc-report';
-    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483646;background:#1e3c3e;color:#fff;border-radius:10px;padding:10px 12px;font:14px/1.35 Roboto,Arial,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.35);max-width:560px;margin:0 auto';
-    const t = document.createElement('div'); t.style.fontWeight = '700'; t.textContent = 'New record found (' + breed + '): ' + items.map(function (i) { return i.label + ' ' + i.value; }).join(', ');
-    const d = document.createElement('div'); d.style.cssText = 'margin:4px 0 8px;opacity:.9'; d.textContent = 'Send it to the creator so the shared record file stays up to date? Only the breed, the record value and the link of this horse are sent, nothing else.';
-    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
-    const mk = function (txt, primary, fn) { const bt = document.createElement('button'); bt.textContent = txt; bt.style.cssText = 'border:0;border-radius:7px;padding:8px 12px;font:700 13px Roboto,Arial,sans-serif;' + (primary ? 'background:#fff;color:#1e3c3e' : 'background:rgba(255,255,255,.18);color:#fff'); bt.onclick = fn; row.appendChild(bt); return bt; };
+    const old = document.getElementById('hrpc-report'); if (old) old.remove();
+    const F = 'Roboto,Arial,sans-serif';
+    const wrap = document.createElement('div'); wrap.id = 'hrpc-report';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(16,32,34,.55);display:flex;align-items:center;justify-content:center;padding:14px;font-family:' + F;
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;color:#111;border:1px solid #9fb3b2;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);max-width:400px;width:100%;box-sizing:border-box;overflow:hidden;max-height:92vh;overflow-y:auto';
+    const hd = document.createElement('div'); hd.style.cssText = 'background:#1e3c3e;color:#fff;padding:11px 14px;font-size:17px;font-weight:700'; hd.textContent = 'New record found';
+    const body = document.createElement('div'); body.style.cssText = 'padding:12px 14px 14px';
+    const sub = document.createElement('div'); sub.style.cssText = 'font-size:13px;color:#5b6b6a;margin-bottom:4px'; sub.textContent = breed;
+    const rows = document.createElement('div');
+    items.forEach(function (it, i) {
+      const r = document.createElement('div'); r.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;font-size:15px;' + (i ? 'border-top:1px solid #e3ecec' : '');
+      const a = document.createElement('span'); a.textContent = it.label;
+      const v = document.createElement('span'); v.style.cssText = 'font-weight:700;color:#1e3c3e;text-align:right';
+      if (it.ref) { const o = document.createElement('span'); o.style.cssText = 'font-weight:400;color:#7b8a89;margin-right:6px'; o.textContent = it.ref + ' →'; v.appendChild(o); }
+      v.appendChild(document.createTextNode(String(it.value)));
+      r.appendChild(a); r.appendChild(v); rows.appendChild(r);
+    });
+    const d = document.createElement('div'); d.style.cssText = 'font-size:12.5px;line-height:1.45;color:#5b6b6a;margin:10px 0 12px'; d.textContent = 'This is higher than the record the tool knew so far. Please send it to the creator, so the shared records stay up to date for everyone. Only the breed, the record value and the link of this horse are sent.';
+    const row = document.createElement('div');
+    const mk = function (txt, main, fn) { const bt = document.createElement('button'); bt.textContent = txt; bt.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 7px;border:1px solid #1e3c3e;border-radius:5px;padding:' + (main ? '12px' : '9px') + ' 10px;font:' + (main ? '700 15px' : '500 13px') + ' ' + F + ';cursor:pointer;' + (main ? 'background:#1e3c3e;color:#fff' : 'background:#fff;color:#1e3c3e'); bt.onclick = fn; row.appendChild(bt); return bt; };
+    const close = function () { wrap.remove(); };
     const run = function () {
-      t.textContent = 'Sending …'; row.textContent = ''; d.textContent = '';
+      hd.textContent = 'Sending …'; row.textContent = ''; d.textContent = '';
       let left = items.length, good = 0;
-      items.forEach(function (it) { sendReport(breed, it, url, function (okk) { if (okk) good++; if (--left === 0) { t.textContent = good === items.length ? 'Sent - thank you!' : 'Could not send (' + good + '/' + items.length + ').'; setTimeout(function () { box.remove(); }, 3000); } }); });
+      items.forEach(function (it) { sendReport(breed, it, url, function (okk) { if (okk) good++; if (--left === 0) { hd.textContent = good === items.length ? 'Sent - thank you' : 'Could not send (' + good + ' of ' + items.length + ')'; setTimeout(close, 2000); } }); });
     };
-    mk('Send', true, run);
-    mk('Not now', false, function () { box.remove(); });
+    mk('Send this record', true, run);
+    mk('Not now', false, function () { const s = reportState(); s.declined = s.declined || {}; items.forEach(function (it) { s.declined[breed + '|' + it.key] = Math.max(s.declined[breed + '|' + it.key] || 0, it.value); }); reportSave(s); close(); });
     mk('Always send automatically', false, function () { const s = reportState(); s.mode = 'auto'; reportSave(s); run(); });
-    box.appendChild(t); box.appendChild(d); box.appendChild(row); document.body.appendChild(box);
+    body.appendChild(sub); body.appendChild(rows); body.appendChild(d); body.appendChild(row);
+    box.appendChild(hd); box.appendChild(body); wrap.appendChild(box); document.body.appendChild(wrap);
   }
   window.__hrpcReport = function (breed, items, url) {
     const rs = reportState(); if (rs.mode === 'off') return;
-    const st = sharedState(); if (!st.on || !st.data || !st.data.breeds || !st.data.breeds[breed]) return;     // needs the shared record file as reference
-    const ref = st.data.breeds[breed], fresh = [];
+    const st = sharedState(), ref = (st.on && st.data && st.data.breeds && st.data.breeds[breed]) || null, fresh = [];
     items.forEach(function (it) {
-      let r = null;
-      if (it.key.indexOf('disc:') === 0) { const d = (ref.disciplines || []).find(function (x) { return x.name === it.key.slice(5); }); r = d ? d.top : null; } else r = ref[it.key];
-      if (typeof r !== 'number' || !(r > 0)) return;
-      const k = breed + '|' + it.key;
-      if (it.value > r + 1e-9 && it.value <= r * 1.25 && it.value > (rs.sent[k] || 0) && it.value > (pending[k] || 0)) fresh.push(it);
+      let r = null;                                                                  // reference: the shared record file if it knows this value, otherwise the record the tool had stored
+      if (ref) { if (it.key.indexOf('disc:') === 0) { const d = (ref.disciplines || []).find(function (x) { return x.name === it.key.slice(5); }); r = d ? d.top : null; } else r = ref[it.key]; }
+      if (typeof r !== 'number' || !(r > 0)) r = Number(it.top);
+      if (!(r > 0)) return;
+      const k = breed + '|' + it.key, dec = (rs.declined || {})[k] || 0;
+      if (it.value > r + 1e-9 && it.value <= r * 1.25 && it.value > (rs.sent[k] || 0) && it.value > dec && it.value > (pending[k] || 0)) fresh.push({ key: it.key, label: it.label, value: it.value, ref: r });
     });
     if (!fresh.length) return;
-    if (rs.mode === 'auto') { fresh.forEach(function (it) { pending[breed + '|' + it.key] = it.value; sendReport(breed, it, url); }); return; }
-    fresh.forEach(function (it) { pending[breed + '|' + it.key] = it.value; });     // asked once per page session
+    fresh.forEach(function (it) { pending[breed + '|' + it.key] = it.value; });     // asked / sent once per page session
+    if (rs.mode === 'auto') { fresh.forEach(function (it) { sendReport(breed, it, url); }); return; }
     reportBanner(breed, fresh, url);
   };
   chrome.hrpcReport = { get: reportState, set: function (mode) { const s = reportState(); s.mode = mode === 'auto' || mode === 'off' ? mode : 'ask'; reportSave(s); } };
@@ -185,7 +200,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.2.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.2.3 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1315,10 +1330,10 @@
       const bt = isNum(conf) && isNum(gp) ? (Number(gp) / 10 + Number(conf)) / 2 : null;
       if (window.__hrpcReport && breedInfo.detected && breedInfo.breed && isNum(conf) + isNum(gp) + (a.disc ? 1 : 0) > 0) {   // userscript only: offer to report values above the shared records (values read from the page, never manual entries)
         const items = [];
-        if (isNum(conf)) items.push({ key: 'topConf', label: 'Conformation', value: Number(conf) });
-        if (isNum(gp)) items.push({ key: 'topGP', label: 'GP', value: Number(gp) });
-        if (bt !== null) items.push({ key: 'topBT', label: 'BT', value: Math.round(bt * 1000) / 1000 });
-        S.disciplines.forEach(function (d, i) { const v = a.disc && a.disc[i]; if (isNum(v)) items.push({ key: 'disc:' + d.name, label: d.name, value: Number(v) }); });
+        if (isNum(conf)) items.push({ key: 'topConf', label: 'Conformation', value: Number(conf), top: S.topConf });
+        if (isNum(gp)) items.push({ key: 'topGP', label: 'GP', value: Number(gp), top: S.topGP });
+        if (bt !== null) items.push({ key: 'topBT', label: 'BT', value: Math.round(bt * 1000) / 1000, top: S.topBT });
+        S.disciplines.forEach(function (d, i) { const v = a.disc && a.disc[i]; if (isNum(v)) items.push({ key: 'disc:' + d.name, label: d.name, value: Number(v), top: d.top }); });
         try { window.__hrpcReport(breedInfo.breed, items, location.origin + location.pathname); } catch (e) { /* ignore */ }
       }
       const ch = [], ok = function (v, top) { return isNum(v) && isFinite(v) && v > 0 && ((top > 0 && v > top + 1e-9 && v <= top * 1.25) || !(top > 0)); };   // a record of 0 (new breed) is filled by the first horse seen
@@ -1535,7 +1550,7 @@
       (ui.chartWrap = el('div', { class: 'cv', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.2.1 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.2.3 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
