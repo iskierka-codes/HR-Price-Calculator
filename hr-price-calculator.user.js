@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.4.2
+// @version      1.4.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.4.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.4.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -126,7 +126,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.2'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.4'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -222,7 +222,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.4.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.4.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -837,13 +837,18 @@
   /* Stats tab: HRToolkit rows "All-time Confo <high> <low> <max range>" and the table "Latest 25 show results" (fallback: highest Points value) */
   function parseStatsText(raw) {
     const t = normalize(raw).replace(/\s+/g, ' ');
-    const out = { confHigh: null, confLow: null, confMax: null, showMax: null, showCount: 0 };
+    const out = { confHigh: null, confLow: null, confMax: null, showMax: null, showCount: 0, showSeen: false };
     // HRToolkit table "High Low Max Range Gap": row "All-time Confo" (older horses) or "Current Confo" (younger horses, e.g. "Current Confo 78.424 72.020 78.948 0.524")
     const m = t.match(/(?:All-?time|Current) Confo(?:rmation)?\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)/i);
     if (m) { out.confHigh = +m[1]; out.confLow = +m[2]; out.confMax = +m[3]; }
     const i = t.search(/Latest \d+ show results/i);
     if (i >= 0) {
-      const seg = t.slice(i, i + 12000), re = /(\d{2,3}\.\d{2,3})\s*#\d+\s*\/\s*\d+/g;     // rows: date or "Today", category, points, #position/total
+      out.showSeen = true;
+      let seg = t.slice(i, i + 12000);
+      const cut = seg.slice(20).search(/Latest \d+ (?!show)[a-z]+(?: [a-z]+)? results|competition results/i);      // never read into the neighbouring "Latest 25 competition results" table (its scores are competition percentages, not conformation)
+      if (cut >= 0) seg = seg.slice(0, cut + 20);
+      if (/doesn't have any achievements/i.test(seg.slice(0, 200))) seg = '';
+      const re = /(\d{2,3}\.\d{2,3})\s*#\d+\s*\/\s*\d+/g;     // rows: date or "Today", category, points, #position/total
       let k;
       while ((k = re.exec(seg))) { const v = +k[1]; out.showCount++; if (out.showMax === null || v > out.showMax) out.showMax = v; }
     }
@@ -1084,13 +1089,15 @@
 
   /* all-time high conformation: 1. Stats tab (HRToolkit row "All-time Confo", High), 2. highest Points value of the table "Latest 25 show results", 3. the HRToolkit line under the picture
    * (read earlier from the Stats tab -> stored per horse, so it is also there on the other tabs) */
-  function applyStats(rec, st) {
+  function applyStats(rec, st, p) {
     const a = rec.auto;
     if (st.confHigh !== null) { a.statsConf = st.confHigh; if (st.confMax !== null) a.statsMax = st.confMax; }
     if (st.showMax !== null) a.showMax = st.showMax;
+    else if (st.showSeen) a.showMax = null;                 // the show table is there but empty: an earlier (wrong) value must go
+    const was = a.confVia;
     if (a.statsConf != null) { a.confAllTime = a.statsConf; if (a.statsMax != null) a.confMaxRange = a.statsMax; a.confVia = 'stats'; }
     else if (a.showMax != null) { a.confAllTime = a.showMax; a.confVia = 'show results'; }
-    else a.confVia = 'tagline';
+    else { a.confVia = 'tagline'; if (was === 'show results') a.confAllTime = (p && p.confAllTime != null) ? p.confAllTime : null; }
   }
 
   /* colour genes: 1. the table on the Colour tab (tested genes, stored per horse as colourMap), 2. the HRToolkit line (hidden genes, genes without a row in the table) */
@@ -1119,6 +1126,7 @@
     const confAuto = S.confSource === 'maxRange' ? a.confMaxRange : a.confAllTime;
     const pick = function (k, auto, def) { return isNum(m[k]) ? Number(m[k]) : (isNum(auto) ? Number(auto) : def); };
     return {
+      noConf: !(isNum(m.conf) || isNum(confAuto)),
       conf: pick('conf', confAuto, 0), gp: pick('gp', a.gp, 0),
       vg: pick('vg', a.vg, 0), gplus: pick('gplus', a.gplus, 0), g: pick('g', a.g, 0), ba: pick('ba', a.ba, 0),
       coi: pick('coi', a.coi, 0), cleanLines: !!m.cleanLines,
@@ -1219,6 +1227,8 @@
       const l = ((book.breeds[breed] || {})[sex] || {})[key] || [];      // everything of this horse that sits in the local top 3 (the report logic filters what is new for the shared book)
       if (l.some(function (x) { return x.id === String(e.id) && x.v >= Number(v) - 1e-6; })) added.push({ key: key, label: lab(key), value: Math.round(Number(v) * 1000) / 1000 });
     };
+    const cl = ((book.breeds[breed] || {})[sex] || {}).topConf;     // a confo value of this horse that is no longer valid (e.g. read wrongly earlier) must leave the book
+    if (cl) { const ix = cl.findIndex(function (x) { return x.id === String(e.id) && !(isNum(conf) && Math.abs(x.v - Number(conf)) < 0.0006); }); if (ix >= 0) { cl.splice(ix, 1); changed = true; } }
     put('topConf', conf); put('topGP', gp);
     if (isNum(conf) && isNum(gp)) put('topBT', (Number(gp) / 10 + Number(conf)) / 2);
     S.disciplines.forEach(function (d, i) { const v = a.disc && a.disc[i]; if (isNum(v)) { const top = d.top; if (!(top > 0 && Number(v) > top * 1.25)) put('disc:' + d.name, v); } });
@@ -1504,7 +1514,7 @@
 
       const before = JSON.stringify(rec.auto);
       mergeAuto(rec, p);
-      applyStats(rec, st);
+      applyStats(rec, st, p);
       applyColour(rec, cmap);
       const nm = readHeading() || nameFromUrl(); if (nm) rec.auto.name = nm;
       applyBreed(rec.manual.breed || rec.auto.breed);
@@ -1687,7 +1697,7 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.4.2 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.4.4 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -2486,8 +2496,8 @@
     }
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
     setFab('SB ' + r.sbShort, 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
-      'Lvl Confo ' + cLv.toFixed(2) + ' · GP ' + gLv.toFixed(2) + ' · BT ' + bLv.toFixed(2), hiLv >= 9.995 ? 'top' : hiLv >= 9 ? 'high' : hiLv >= 8 ? 'mid' : '',
-      { sb: r.sbShort, bo: r.boShort, confRaw: Number(h.conf).toFixed(3), gpRaw: String(Math.round(Number(h.gp))), btRaw: ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), confo: cLv.toFixed(2), gp: gLv.toFixed(2), hlC: cLv >= thr, hlG: gLv >= thr, bt: ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), hlB: bLv >= thr, stud: studTxt, disc: bd.best ? { abbr: (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }).join('/'), name: bestNames, lvl: (bd.best.level + 1).toFixed(2), pct: bd.best.pct.toFixed(1) + '%', hl: dLv >= thr } : null });
+      'Lvl Confo ' + (h.noConf ? '-' : cLv.toFixed(2)) + ' · GP ' + gLv.toFixed(2) + ' · BT ' + (h.noConf ? '-' : bLv.toFixed(2)), hiLv >= 9.995 ? 'top' : hiLv >= 9 ? 'high' : hiLv >= 8 ? 'mid' : '',
+      { sb: r.sbShort, bo: r.boShort, confRaw: h.noConf ? '-' : Number(h.conf).toFixed(3), gpRaw: String(Math.round(Number(h.gp))), btRaw: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), confo: cLv.toFixed(2), gp: gLv.toFixed(2), hlC: !h.noConf && cLv >= thr, hlG: gLv >= thr, bt: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), hlB: !h.noConf && bLv >= thr, stud: studTxt, disc: bd.best ? { abbr: (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }).join('/'), name: bestNames, lvl: (bd.best.level + 1).toFixed(2), pct: bd.best.pct.toFixed(1) + '%', hl: dLv >= thr } : null });
     renderDiscView(); renderChartView();
 
     ui.result.textContent = '';
