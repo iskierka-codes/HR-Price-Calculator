@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.9.3
+// @version      1.9.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.9.3' }; } }
+    runtime: { getManifest: function () { return { version: '1.9.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.4'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -242,7 +242,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.9.3 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.9.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1319,7 +1319,7 @@
     const breeds = Object.keys(nameSet).sort();
     w.appendChild(el('div', { class: 'bkhint', text: 'The best three horses of each value, filled while you open horses and from the shared record file. Mares and stallions only, no geldings. Tap a value to open the horse.' }));
     const foot = function () {
-      try { const inf = window.__hrpcSharedInfo && window.__hrpcSharedInfo(); if (inf) w.appendChild(el('div', { class: 'bkhint', text: inf })); } catch (e) { /* ignore */ }
+      try { const inf = window.__hrpcSharedInfo && window.__hrpcSharedInfo(); if (inf) w.appendChild(el('div', { class: 'bkhint bkinfo', text: inf })); } catch (e) { /* ignore */ }
       if (chrome.hrpcShared && chrome.hrpcReport) {
         const row = el('div', { class: 'bkbt' });
         const col = function (btn, desc) { return el('div', { class: 'bkcol' }, [btn, el('div', { class: 'bkd', text: desc })]); };
@@ -1757,7 +1757,10 @@
     /* look: a little more air and colour (later rules win) */
     '#panel{border-radius:12px;border-color:#8fb0ae}',
     '.hd{padding:10px 12px;background:linear-gradient(135deg,#1e3c3e,#266874)}.hd b{font-size:14px}',
-    '.tabs{background:#f6f3ec;border-bottom:1px solid #ddd8cc}.tab{padding:10px 2px}.tab.on{background:transparent;border-bottom-color:#3e8683;color:#1e3c3e}',
+    '.sec.sub{font-size:12px;color:#5b6866;border-bottom:0;margin:14px 0 2px;padding:0}',
+    '.bkinfo{margin-top:24px}',
+    '.tabs{background:#f6f3ec;border-bottom:1px solid #ddd8cc}.tab{padding:10px 2px}.tab.on{background:#3e8683;border-bottom-color:#3e8683;color:#fff}',
+    '.tab.help.on{background:#cb775f;border-bottom-color:#cb775f;color:#fff}',
     '.res{padding:12px 14px 14px;background:#fff}.res .r{margin:7px 0}.res .big{color:#1e3c3e}',
     '.inw,.cv,.dsc,.bkw,.mx{padding:10px 14px 16px}',
     '.hlp{padding:8px 14px 18px}.hlp h4{margin:20px 0 6px;color:#266874;border-bottom-color:#ddd8cc}',
@@ -1843,7 +1846,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.9.3 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.9.4 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -2074,13 +2077,17 @@
       w.appendChild(el('div', { class: 'sec', text: 'Prices' }));
       const t = el('table', { class: 'dt' });
       t.appendChild(el('tr', null, ['Horse', 'Start', 'Buy Out', 'Best disc.'].map(function (x, i) { return el('th', { class: i ? 'n' : '', text: x }); })));
-      sh.forEach(function (m) {
-        let sb = '-', bo = '-', bd = '-';
+      const prow = sh.map(function (m) {
+        let sb = '-', bo = '-', bd = '-', v = -1;
         try {
           const r = P.calcMain(m.inp, buildCtx(m.rec).ctx, S), b = P.bestDiscipline(r.horse.comp);
-          sb = P.shortPrice(r.sb, S); bo = P.shortPrice(r.bo, S);
+          sb = P.shortPrice(r.sb, S); bo = P.shortPrice(r.bo, S); v = Number(r.bo) || 0;
           if (b.best) bd = (ABBR[b.best.name] || b.best.name.slice(0, 2).toUpperCase()) + ' ' + b.best.pct.toFixed(1) + '%';
         } catch (e) { /* ignore */ }
+        return { m: m, sb: sb, bo: bo, bd: bd, v: v };
+      }).sort(function (x, y) { return y.v - x.v; });      // most expensive first
+      prow.forEach(function (q) {
+        const m = q.m, sb = q.sb, bo = q.bo, bd = q.bd;
         t.appendChild(el('tr', null, [el('td', null, [el('span', { class: 'sw', style: 'background:' + m.color }), document.createTextNode(' '), el('a', { class: 'tl', href: 'https://www.horsereality.com/horses/' + m.id + '/', target: '_blank', rel: 'noopener', text: m.name })]),
           el('td', { class: 'n', text: sb }), el('td', { class: 'n', text: bo }), el('td', { class: 'n', text: bd })]));
       });
@@ -2155,6 +2162,7 @@
       const cb = el('input', { type: 'checkbox' }); cb.checked = !!rec.manual.cleanLines;
       cb.addEventListener('change', function () { if (cb.checked) rec.manual.cleanLines = true; else delete rec.manual.cleanLines; saveRec(rec); renderResult(); });
       f.appendChild(el('label', { class: 'chk' }, [cb, document.createTextNode(' Clean lines (price × ' + S.cleanLinesFactor + ')')]));
+      f.appendChild(el('div', { class: 'hint', text: 'Clean lines: no very popular lines in the pedigree.' }));
     })();
     f = fr.page;
     f.appendChild(el('div', { class: 'sec', text: 'Horse (read from the page)' }));
@@ -2191,12 +2199,17 @@
       geneRowsUI.forEach(function (g) { if (!placed[g.symbol]) { placed[g.symbol] = 1; groups[0].rows.push(g); } });   // genes the Colour table does not list (e.g. rb) count as hidden
       const mapA = geneInfo(a).map;
       let first = true;
-      fr.top.appendChild(el('div', { class: 'hint', text: 'Genes: 1 = one allele, 2 = homozygous. Hidden genes cannot be seen on the page.' }));
-      fr.col.appendChild(el('div', { class: 'hint', text: 'Read from the Colour tab of the horse. Change a value only if it is wrong.' }));
+      let colHead = false;
       groups.forEach(function (gr, gi) {
         if (!gr.rows.length) return;
         f = gi === 0 ? fr.top : fr.col;
-        f.appendChild(el('div', { class: 'sec', text: gr.title }));
+        if (gi === 0) {
+          f.appendChild(el('div', { class: 'sec', text: gr.title }));
+          f.appendChild(el('div', { class: 'hint', text: 'Genes: 1 = one allele, 2 = homozygous. Hidden genes cannot be seen on the page.' }));
+        } else {
+          if (!colHead) { colHead = true; f.appendChild(el('div', { class: 'sec', text: 'Colours' })); f.appendChild(el('div', { class: 'hint', text: 'Read from the Colour tab of the horse. Change a value only if it is wrong.' })); }
+          f.appendChild(el('div', { class: 'sec sub', text: gr.title }));
+        }
         gr.rows.forEach(function (g) {
           const info = (g.pct > 0 ? '+' + Math.round(g.pct * 1000) / 10 + '%' : 'no bonus') + (g.stud > 0 ? ' · stud ' + g.stud + ' HRC' : '');
           add(numField(rec, 'ga_' + g.symbol, g.symbol + ' (' + info + ')', '1', (a.geneTokens || a.colourMap) ? (mapA[g.symbol] || 0) : undefined,
