@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.10.1
+// @version      1.10.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.10.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.10.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.10.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.10.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -249,7 +249,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.10.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.10.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1171,6 +1171,7 @@
 
   /* horses compared in the tab "Compare": {base: id of the horse page the list belongs to, list: [{id, pin}]}; not pinned entries leave with the next horse */
   let cmp = { base: null, list: [] }, cmpTimer = null;
+  const cmpPick = { open: false, q: '' };
   function saveCmp() { clearTimeout(cmpTimer); cmpTimer = setTimeout(function () { try { store.set({ [KEY_CMP]: cmp }); } catch (e) { /* ignore */ } }, 300); }
   function cmpSync(id) { if (cmp.base !== id) { cmp.list = cmp.list.filter(function (e) { return e.pin; }); cmp.base = id; saveCmp(); } }
   function cmpFind(id) { for (let i = 0; i < cmp.list.length; i++) if (cmp.list[i].id === id) return cmp.list[i]; return null; }
@@ -1941,6 +1942,10 @@
     'button.pin.on{background:#1e3c3e;color:#fff;border-color:#1e3c3e}',
     'button.xb{margin:0;padding:1px 6px;font-size:11px;border-color:#d4dcdb;color:#7b8886}.xx{width:24px;flex:none}',
     'select.addh{width:100%;padding:5px;margin:2px 0 8px;font-size:12px}',
+    'button.addb{width:100%;margin:2px 0 8px;padding:7px;font-size:12px;background:transparent;color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:6px;cursor:pointer}',
+    '.addp{margin:0 0 10px}input.addq{width:100%;padding:8px;font-size:13px;background:transparent;color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:6px;margin-bottom:4px}',
+    '.addl{max-height:230px;overflow-y:auto;border:1px solid rgba(128,128,128,.3);border-radius:6px}',
+    'button.addo{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px 10px;font-size:13px;background:transparent;color:inherit;border:0;border-bottom:1px solid rgba(128,128,128,.22);cursor:pointer;border-radius:0}button.addo:last-child{border-bottom:0}button.addo:hover{background:rgba(128,128,128,.14)}button.addo em{font-style:normal;opacity:.6;font-size:11px}',
     '.stk{display:flex;height:26px;border-radius:5px;overflow:hidden;margin:4px 0}',
     '.stk span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}',
     '.note{font-size:11px;color:#5b6866;margin:2px 0 6px}',
@@ -2038,7 +2043,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-          document.createTextNode(' · v1.10.1 · '), (ui.ftBreed = document.createElement('span'))]),
+          document.createTextNode(' · v1.10.2 · '), (ui.ftBreed = document.createElement('span'))]),
         (ui.stSel = el('select', { class: 'stsel', title: 'Design', onchange: function () { applyTheme(ui.stSel.value, true); } },
           THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))
       ])
@@ -2236,6 +2241,8 @@
   function renderChartView() {
     if (tab !== 'charts') return;
     const rec = horses[curId];
+    const keep = { focus: false, sel: 0, top: 0 };      // the list of horses stays open and keeps focus, scroll and text over a refresh
+    try { const oi = ui.chartWrap.querySelector('input.addq'), ol = ui.chartWrap.querySelector('.addl'); if (oi) { keep.focus = ui.chartWrap.getRootNode().activeElement === oi; keep.sel = oi.selectionStart || 0; } if (ol) keep.top = ol.scrollTop; } catch (e) { /* ignore */ }
     ui.chartWrap.textContent = '';
     if (!rec) return;
     const d = chartHorses(rec), w = ui.chartWrap, brOf = function (r) { return (r.manual && r.manual.breed) || r.auto.breed || ''; };
@@ -2257,12 +2264,31 @@
         m.main ? el('span', { class: 'xx' }) : el('button', { class: 'xb', text: '✕', title: 'Remove', onclick: function () { cmpRemove(m.id); renderChartView(); } })]));
     });
     w.appendChild(lst);
-    const cand = otherHorses().filter(function (r) { return !cmpFind(r.id) && brOf(r) === brOf(rec); });
+    const cand = otherHorses().filter(function (r) { return !cmpFind(r.id) && (!brOf(r) || !brOf(rec) || brOf(r) === brOf(rec)); });
     if (sh.length >= 6) w.appendChild(el('div', { class: 'note', text: 'Up to 6 horses can be compared.' }));
     else if (cand.length) {
-      const sel = el('select', { class: 'addh' }, [el('option', { value: '', text: '+ Add a horse to compare ...' })].concat(cand.map(function (r) { return el('option', { value: r.id, text: labelOf(r) }); })));
-      sel.addEventListener('change', function () { if (sel.value) { cmpAdd(sel.value); renderChartView(); } });
-      w.appendChild(sel);
+      w.appendChild(el('button', { class: 'addb' + (cmpPick.open ? ' on' : ''), text: cmpPick.open ? 'Close the list' : '+ Add a horse to compare ...',
+        onclick: function () { cmpPick.open = !cmpPick.open; if (!cmpPick.open) cmpPick.q = ''; renderChartView(); } }));
+      if (cmpPick.open) {
+        const box = el('div', { class: 'addp' });
+        const inp = el('input', { class: 'addq', type: 'text', placeholder: 'Type a name to search ...', autocomplete: 'off' });
+        inp.value = cmpPick.q;
+        const lst2 = el('div', { class: 'addl' });
+        const fill = function () {
+          lst2.textContent = '';
+          const q = cmpPick.q.trim().toLowerCase();
+          const hit = cand.filter(function (r) { return !q || String(r.auto.name || '').toLowerCase().indexOf(q) >= 0 || String(r.id).indexOf(q) >= 0; });
+          if (!hit.length) lst2.appendChild(el('div', { class: 'note', text: q ? 'No horse with this name. Only horses you opened before are listed.' : 'No other horse yet.' }));
+          hit.forEach(function (r) {
+            lst2.appendChild(el('button', { class: 'addo', onclick: function () { cmpAdd(r.id); renderChartView(); } }, [el('span', { text: r.auto.name || r.id }), el('em', { text: r.auto.confAllTime ? String(r.auto.confAllTime) : '' })]));
+          });
+        };
+        inp.addEventListener('input', function () { cmpPick.q = inp.value; fill(); });
+        fill();
+        box.appendChild(inp); box.appendChild(lst2); w.appendChild(box);
+        if (keep.focus) { try { inp.focus(); inp.setSelectionRange(keep.sel, keep.sel); } catch (e) { /* ignore */ } }
+        lst2.scrollTop = keep.top;
+      }
     } else w.appendChild(el('div', { class: 'note', text: 'Open other horses of this breed once, and they can be added here.' }));
     w.appendChild(el('div', { class: 'note', text: 'Bars: share of the breed top (= 100 %), scale from 60 %. Small numbers: the values.' }));
     const mLab = ['Confo', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
