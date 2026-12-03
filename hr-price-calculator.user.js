@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.4.0
+// @version      1.4.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.4.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.4.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -119,18 +119,19 @@
   window.__hrpcSharedBook = function () { const st = sharedState(); return (st.on && st.data && st.data.book) ? { stamp: st.fetched || 0, book: st.data.book } : null; };
   setTimeout(function () { const st = sharedState(); if (st.on && (!st.data || Date.now() - (st.fetched || 0) > 6 * 3600 * 1000)) sharedCheck(); }, 2500);
   /* ---- optional: report new records to the creator (Google Form). Only values read from the horse page that are above the shared record file; never manual entries. ---- */
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTo-KnpfQgmSCJdedzpH7NaYp7tW8q1zOM-LLq7ACjp4x1DSJIvetpN1ayWx6rmBORCA/exec';      // Google Apps Script web app that collects the reports (empty = reporting is off)
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxrIGc4Y2mKfaOs3AN5a9vCnA-oGgtW8n9T2qTgmyjgxRN6KUTJr0Z_L0QNeo7Xdly1sQ/exec';      // Google Apps Script web app that collects the reports (empty = reporting is off)
   const RKEY = 'hrpc_report';
   const reportState = function () { const raw = gget(RKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } v = v || {}; if (v.mode !== 'auto' && v.mode !== 'off') v.mode = 'ask'; v.sent = v.sent || {}; return v; };
   const reportSave = function (s) { gset(RKEY, JSON.stringify(s)); };
   const pending = {};       // asked / sent in this page session: key -> highest value
-  function sendReport(breed, it, done) {
-    const fd = [['breed', breed], ['sex', it.sex], ['key', it.key], ['value', String(it.value)], ['id', it.id], ['name', it.name || ''], ['version', 'Public 1.4.0']].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+  function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
+    const f = its[0];
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.2'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
-    const ok = function () { const s = reportState(); const k = breed + '|' + it.sex + '|' + it.key; s.sent[k] = Math.max(s.sent[k] || 0, it.value); reportSave(s); if (done) done(true); };
+    const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
     try {
-      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 20000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
+      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
       else fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body }).then(ok).catch(fail);
     } catch (e) { fail(); }
   }
@@ -157,10 +158,10 @@
     const row = document.createElement('div');
     const mk = function (txt, main, fn) { const bt = document.createElement('button'); bt.textContent = txt; bt.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 7px;border:1px solid #1e3c3e;border-radius:5px;padding:' + (main ? '12px' : '9px') + ' 10px;font:' + (main ? '700 15px' : '500 13px') + ' ' + F + ';cursor:pointer;' + (main ? 'background:#1e3c3e;color:#fff' : 'background:#fff;color:#1e3c3e'); bt.onclick = fn; row.appendChild(bt); return bt; };
     const close = function () { wrap.remove(); };
-    const run = function () {
-      hd.textContent = 'Sending …'; row.textContent = ''; d.textContent = '';
-      let left = items.length, good = 0;
-      items.forEach(function (it) { sendReport(breed, it, function (okk) { if (okk) good++; if (--left === 0) { hd.textContent = good === items.length ? 'Sent - thank you' : 'Could not send (' + good + ' of ' + items.length + ')'; setTimeout(close, 2000); } }); });
+    const run = function () {      // the banner closes at once; the sending goes on in the background (a value that could not be sent is simply offered again next time)
+      hd.textContent = 'Thank you'; row.textContent = ''; d.textContent = 'Sent in the background.';
+      sendReport(breed, items);
+      setTimeout(close, 900);
     };
     mk('Send this record', true, run);
     mk('Not now', false, function () { const s = reportState(); s.declined = s.declined || {}; items.forEach(function (it) { const dk = breed + '|' + it.sex + '|' + it.key; s.declined[dk] = Math.max(s.declined[dk] || 0, it.value); }); reportSave(s); close(); });
@@ -187,7 +188,7 @@
     });
     if (!fresh.length) return;
     fresh.forEach(function (it) { pending[breed + '|' + sex + '|' + it.key] = it.value; });
-    if (rs.mode === 'auto') { fresh.forEach(function (it) { sendReport(breed, it); }); return; }
+    if (rs.mode === 'auto') { sendReport(breed, fresh); return; }
     reportBanner(breed, fresh);
   };
   chrome.hrpcReport = { get: reportState, set: function (mode) { const s = reportState(); s.mode = mode === 'auto' || mode === 'off' ? mode : 'ask'; reportSave(s); } };
@@ -221,7 +222,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.4.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.4.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1686,7 +1687,7 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.4.0 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.4.2 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
