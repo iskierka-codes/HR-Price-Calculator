@@ -1,11 +1,11 @@
 {
   "v": 1,
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "breeds": {
     "Appaloosa Horse": {
       "topConf": 78.664,
       "topGP": 707,
-      "topBT": 68.97,
+      "topBT": 69.212,
       "disciplines": [
         {
           "name": "Dressage",
@@ -73,21 +73,21 @@
       ]
     },
     "Quarter Horse": {
-      "topConf": 99,
+      "topConf": 99.674,
       "topGP": 979,
-      "topBT": 92.426,
+      "topBT": 94.15,
       "disciplines": [
         {
           "name": "Dressage",
-          "top": 94.88
+          "top": 95.63
         },
         {
           "name": "Endurance",
-          "top": 93.94
+          "top": 94.94
         },
         {
           "name": "Flat Racing",
-          "top": 96.63
+          "top": 97.56
         },
         {
           "name": "Western Reining",
@@ -95,15 +95,50 @@
         },
         {
           "name": "Driving",
-          "top": 93.18
+          "top": 93.63
         },
         {
           "name": "Eventing",
-          "top": 95.29
+          "top": 95.88
         },
         {
           "name": "Show Jumping",
-          "top": 95.43
+          "top": 95.57
+        }
+      ]
+    },
+    "Knabstrupper": {
+      "topConf": 98.592,
+      "topGP": 979,
+      "topBT": 94.15,
+      "disciplines": [
+        {
+          "name": "Dressage",
+          "top": 93.63
+        },
+        {
+          "name": "Endurance",
+          "top": 89.29
+        },
+        {
+          "name": "Flat Racing",
+          "top": 92.84
+        },
+        {
+          "name": "Western Reining",
+          "top": 89.06
+        },
+        {
+          "name": "Driving",
+          "top": 93.34
+        },
+        {
+          "name": "Eventing",
+          "top": 90.18
+        },
+        {
+          "name": "Show Jumping",
+          "top": 92.13
         }
       ]
     }

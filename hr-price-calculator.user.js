@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.4.5
+// @version      1.4.6
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.4.5' }; } }
+    runtime: { getManifest: function () { return { version: '1.4.6' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -126,7 +126,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.5'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.4.6'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -222,7 +222,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.4.5 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.4.6 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -253,7 +253,7 @@
   const DEFAULTS = {
     schema: 3,
     // ---- game values (current best values in the game)
-    topConf: 78.664, topGP: 707, topBT: 68.97,
+    topConf: 78.664, topGP: 707, topBT: 69.212,
     // ---- price scale
     stepConf: 1, stepGP: 15,              // points per level
     levelFactor: 2,                         // price factor per level (2 = the price doubles per level)
@@ -386,7 +386,7 @@
       genes: [
         { symbol: 'CR', pct: 0.1, stud: 5000 }, { symbol: 'D', pct: 0.1, stud: 5000 }, { symbol: 'SW1', pct: 0.1, stud: 5000 }, { symbol: 'W20', pct: 0.1, stud: 5000 },
         { symbol: 'G', pct: 0.15, stud: 7500 }, { symbol: 'f', pct: 0.15, stud: 7500 }, { symbol: 'At', pct: 0.05, stud: 2500 }, { symbol: 'A+', pct: 0.05, stud: 2500 },
-        { symbol: 'Z', pct: 0.1, stud: 5000 }, { symbol: 'Ch', pct: 0.1, stud: 5000 }, { symbol: 'prl', pct: 0.15, stud: 7500 }, { symbol: 'OLW', pct: 0.1, stud: 5000 },
+        { symbol: 'Z', pct: 0.1, stud: 5000 }, { symbol: 'CH', pct: 0.1, stud: 5000 }, { symbol: 'prl', pct: 0.15, stud: 7500 }, { symbol: 'OLW', pct: 0.1, stud: 5000 },
         { symbol: 'rb', pct: 0.15, stud: 7500 }, { symbol: 'RN', pct: 0.05, stud: 2500 }
       ]
     }
@@ -394,7 +394,7 @@
   /* the record values of the breeds the creator has set up (used by "Reset to defaults" only; a brand-new breed starts at 0) */
   const BREED_RECORDS = {
     'Lipizzaner Horse': { topConf: 94.863, topGP: 830, topBT: 80.742, disc: [85.53, 78.94, 71.39, 81.38, 76.2, 82.8, 75.38] },
-    'Quarter Horse': { topConf: 99, topGP: 979, topBT: 92.426, disc: [94.88, 93.94, 96.63, 97.75, 93.18, 95.29, 95.43] }
+    'Quarter Horse': { topConf: 99.674, topGP: 979, topBT: 94.15, disc: [95.63, 94.94, 97.56, 97.75, 93.63, 95.88, 95.57] }
   };
   /* "Reset to defaults" for one breed: Appaloosa = the built-in defaults; a breed with known values gets its own settings and records; any other breed gets the neutral settings with records at 0 */
   function resetSettings(name) {
@@ -857,7 +857,7 @@
 
   /* Colour tab ("Colours & Patterns"): the genotype of every tested gene ("CR / n", "lp / lp", ...). Returns { symbol: copies } for every gene of the gene table
    * that has a row in the table (0 = tested, not carried); genes without a row stay untested (-> the HRToolkit line is used for them). null = no such table on the page. */
-  const GENE_ROW = { CR: /Cream/i, D: /\bDun\b/i, SW1: /\bMITF\b/i, W20: /\bKIT\b/i, STY: /Sooty/i, f: /Flaxen/i, At: /\bAgouti\b(?!x)/i, G: /\bGrey\b/, Z: /\bSilver\b/, Ch: /\bChampagne\b/, prl: /Creampearl|\bPearl\b/ };
+  const GENE_ROW = { CR: /Cream/i, D: /\bDun\b/i, SW1: /\bMITF\b/i, W20: /\bKIT\b/i, STY: /Sooty/i, f: /Flaxen/i, At: /\bAgouti\b(?!x)/i, G: /\bGrey\b/, Z: /\bSilver\b/, Ch: /\bChampagne\b/, CH: /\bChampagne\b/, prl: /Creampearl|\bPearl\b/ };
   const ALLELE_ALIAS = { Ch: ['CH'] };                 // the Colour table writes some genes in another spelling
   function parseColourText(raw, symbols) {
     const t = normalize(raw).replace(/\s+/g, ' ');
@@ -1698,7 +1698,7 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.4.5 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.4.6 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
