@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.5.2
+// @version      1.6.0
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.5.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.6.0' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -79,7 +79,7 @@
           Object.keys(s).slice(0, 12).forEach(function (key) {
             if (!(key === 'topConf' || key === 'topGP' || key === 'topBT' || (key.indexOf('disc:') === 0 && key.length <= 45)) || !Array.isArray(s[key])) return;
             const lo = key === 'topGP' ? 100 : 30, hi = key === 'topGP' ? 2000 : 150;
-            const l = s[key].slice(0, 3).filter(function (e) { return e && okNum(e.v, lo, hi) && /^[0-9]{4,10}$/.test(String(e.id)); }).map(function (e) { return { v: e.v, id: String(e.id), name: String(e.name || '').replace(/[<>]/g, '').slice(0, 60) }; });
+            const l = s[key].slice(0, 3).filter(function (e) { return e && okNum(e.v, lo, hi) && /^[0-9]{4,10}$/.test(String(e.id)); }).map(function (e) { return { v: e.v, id: String(e.id), name: String(e.name || '').replace(/[<>]/g, '').slice(0, 60), t: Array.isArray(e.t) ? e.t.slice(0, 2).map(function (x) { return okNum(x, 0, 2000) ? x : 0; }) : [] }; });
             if (l.length) os[key] = l;
           });
           if (Object.keys(os).length) ob[sx] = os;
@@ -127,7 +127,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.5.2'], ['items', its.map(function (x) { return x.key + '=' + x.value; }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.6.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -178,7 +178,7 @@
       const list = (((sb && sb.book || {})[breed] || {})[sex] || {})[it.key] || [];
       if (list.some(function (x) { return x.id === id && x.v >= it.value - 1e-6; })) return;      // the shared book already has exactly this
       const k = breed + '|' + sex + '|' + it.key;
-      if (it.value > (rs.sent[k + '|' + id] || 0) && it.value > ((rs.declined || {})[k + '|' + id] || 0) && it.value > (pending[k + '|' + id] || 0)) fresh.push({ key: it.key, label: it.label, value: it.value, sex: sex, id: id, name: name });
+      if (it.value > (rs.sent[k + '|' + id] || 0) && it.value > ((rs.declined || {})[k + '|' + id] || 0) && it.value > (pending[k + '|' + id] || 0)) fresh.push({ key: it.key, label: it.label, value: it.value, sex: sex, id: id, name: name, t: it.t });
     });
     if (!fresh.length) return;
     fresh.forEach(function (it) { pending[breed + '|' + sex + '|' + it.key + '|' + id] = it.value; });
@@ -190,7 +190,7 @@
     const byHorse = {};
     Object.keys((bk && bk.breeds) || {}).forEach(function (breed) { ['Mare', 'Stallion'].forEach(function (sx) {
       const s = bk.breeds[breed][sx] || {};
-      Object.keys(s).forEach(function (key) { (s[key] || []).forEach(function (e) { const k = breed + '|' + sx + '|' + e.id; (byHorse[k] = byHorse[k] || { breed: breed, its: [] }).its.push({ key: key, value: e.v, id: String(e.id), name: e.name, sex: sx }); }); });
+      Object.keys(s).forEach(function (key) { (s[key] || []).forEach(function (e) { const k = breed + '|' + sx + '|' + e.id; (byHorse[k] = byHorse[k] || { breed: breed, its: [] }).its.push({ key: key, value: e.v, id: String(e.id), name: e.name, sex: sx, t: e.t }); }); });
     }); });
     const jobs = Object.keys(byHorse).map(function (k) { return byHorse[k]; });
     let i = 0, failed = 0;
@@ -234,7 +234,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.5.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.6.0 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -747,13 +747,13 @@
   const DISC_ALIASES = { dressage: 0, endurance: 1, flatracing: 2, racing: 2, westernreining: 3, reining: 3, driving: 4, eventing: 5, showjumping: 6 };
 
   /* Competition scores table on the page: "Driving 276 (56.43%) 77.0 - 79.0" -> percent with 2 decimals */
-  function parseDisciplineTable(t) {
+  function parseDisciplineTable(t, gps) {
     const out = [null, null, null, null, null, null, null];
     const re = /(Dressage|Endurance|Flat\s*racing|Racing|Western\s*reining|Reining|Driving|Eventing|Show\s*jumping)\s*:?\s*(\d+)\s*\(\s*(\d{1,3}(?:\.\d+)?)\s*%\s*\)/gi;
     let m;
     while ((m = re.exec(t))) {
       const idx = DISC_ALIASES[m[1].toLowerCase().replace(/\s+/g, '')];
-      if (idx !== undefined && out[idx] === null) out[idx] = parseFloat(m[3]);
+      if (idx !== undefined && out[idx] === null) { out[idx] = parseFloat(m[3]); if (gps) gps[idx] = parseInt(m[2], 10); }
     }
     return out;
   }
@@ -803,7 +803,7 @@
     const dre = /\b(DR|DV|EN|EV|RC|RE|SJ)\s*-\s*(\d+(?:\.\d+)?)\s*\/\s*\d+/g;
     while ((m = dre.exec(t))) out.disc[DISC_CODES[m[1]]] = parseFloat(m[2]);
 
-    out.discPrecise = parseDisciplineTable(t);
+    out.discGP = [null, null, null, null, null, null, null]; out.discPrecise = parseDisciplineTable(t, out.discGP);
     if (out.gp == null) { m = t.match(/GP total:\s*(\d{3})/i); if (m) out.gp = +m[1]; }
     m = t.match(/\bBT\s+(\d+(?:\.\d+)?)/); if (m) out.bt = parseFloat(m[1]);
     m = t.match(/COI:\s*(\d+(?:\.\d+)?)\s*%/); if (m) out.coi = parseFloat(m[1]);
@@ -1096,6 +1096,7 @@
     a.discPrec = a.discPrec || [false, false, false, false, false, false, false];
     p.disc.forEach(function (v, i) { if (v !== null && !a.discPrec[i]) a.disc[i] = v; });
     (p.discPrecise || []).forEach(function (v, i) { if (v !== null) { a.disc[i] = v; a.discPrec[i] = true; } });
+    (p.discGP || []).forEach(function (v, i) { if (v !== null && v !== undefined) { a.discGP = a.discGP || [null, null, null, null, null, null, null]; a.discGP[i] = v; } });
     if (p.geneTokens) a.geneTokens = p.geneTokens;
   }
 
@@ -1212,12 +1213,26 @@
     if (!isNum(e.v) || e.v < r[0] || e.v > r[1] || !/^\d{4,10}$/.test(String(e.id))) return false;
     const b = book.breeds[breed] || (book.breeds[breed] = {}), s = b[sex] || (b[sex] = {}), list = s[key] || (s[key] = []);
     const v = Math.round(Number(e.v) * 1000) / 1000, i = list.findIndex(function (x) { return x.id === String(e.id); });
-    if (i >= 0) { if (list[i].v >= v) { if (e.name && list[i].name !== e.name) { list[i].name = String(e.name).slice(0, 60); return true; } return false; } list.splice(i, 1); }
-    else if (list.length >= 3 && v <= list[2].v) return false;
-    list.push({ v: v, id: String(e.id), name: String(e.name || '').replace(/[<>]/g, '').slice(0, 60) });
-    list.sort(function (x, y) { return y.v - x.v; });
+    const t = Array.isArray(e.t) ? e.t.slice(0, 2).map(function (x) { return isNum(x) ? Math.round(Number(x) * 1000) / 1000 : 0; }) : [];
+    const ne = { v: v, id: String(e.id), name: String(e.name || '').replace(/[<>]/g, '').slice(0, 60), t: t };
+    if (i >= 0) {
+      const old = list[i];
+      if (!bookBetter(ne, old) && !(Math.abs(old.v - v) < 1e-9 && (!old.t || !old.t.length) && t.length)) {
+        if (e.name && old.name !== ne.name) { old.name = ne.name; return true; }
+        return false;
+      }
+      list.splice(i, 1);
+    } else if (list.length >= 3 && !bookBetter(ne, list[2])) return false;
+    list.push(ne);
+    list.sort(function (x, y) { return bookBetter(x, y) ? -1 : bookBetter(y, x) ? 1 : 0; });
     if (list.length > 3) list.length = 3;
     return true;
+  }
+  /* tie-breakers: equal values are ordered by t[0], then t[1] (Confo: BT, GP - GP: BT, Confo - BT: Confo, GP - disciplines: the discipline GP) */
+  function bookBetter(a, b) {
+    if (Math.abs(a.v - b.v) > 1e-9) return a.v > b.v;
+    for (let k = 0; k < 2; k++) { const x = (a.t || [])[k] || 0, y = (b.t || [])[k] || 0; if (x !== y) return x > y; }
+    return false;
   }
   /* from a horse page: only values read from the page (never manual entries), only mares and stallions (no geldings) */
   function bookCollect(rec) {
@@ -1234,17 +1249,18 @@
     let changed = false;
     const added = [];
     const lab = function (key) { return key === 'topConf' ? 'Confo' : key === 'topGP' ? 'GP' : key === 'topBT' ? 'BT' : key.slice(5); };
-    const put = function (key, v) {
+    const btv = isNum(conf) && isNum(gp) ? Math.round(((Number(gp) / 10 + Number(conf)) / 2) * 1000) / 1000 : null;
+    const put = function (key, v, t) {
       if (!(isNum(v) && cap(key, Number(v)))) return;
-      if (bookAdd(breed, sex, key, { v: Number(v), id: e.id, name: e.name })) changed = true;
+      if (bookAdd(breed, sex, key, { v: Number(v), id: e.id, name: e.name, t: t })) changed = true;
       const l = ((book.breeds[breed] || {})[sex] || {})[key] || [];      // everything of this horse that sits in the local top 3 (the report logic filters what is new for the shared book)
-      if (l.some(function (x) { return x.id === String(e.id) && x.v >= Number(v) - 1e-6; })) added.push({ key: key, label: lab(key), value: Math.round(Number(v) * 1000) / 1000 });
+      if (l.some(function (x) { return x.id === String(e.id) && x.v >= Number(v) - 1e-6; })) added.push({ key: key, label: lab(key), value: Math.round(Number(v) * 1000) / 1000, t: t });
     };
     const cl = ((book.breeds[breed] || {})[sex] || {}).topConf;     // a confo value of this horse that is no longer valid (e.g. read wrongly earlier) must leave the book
     if (cl) { const ix = cl.findIndex(function (x) { return x.id === String(e.id) && !(isNum(conf) && Math.abs(x.v - Number(conf)) < 0.0006); }); if (ix >= 0) { cl.splice(ix, 1); changed = true; } }
-    put('topConf', conf); put('topGP', gp);
-    if (isNum(conf) && isNum(gp)) put('topBT', (Number(gp) / 10 + Number(conf)) / 2);
-    S.disciplines.forEach(function (d, i) { const v = a.disc && a.disc[i]; if (isNum(v)) { const top = d.top; if (!(top > 0 && Number(v) > top * 1.25)) put('disc:' + d.name, v); } });
+    put('topConf', conf, [btv, gp]); put('topGP', gp, [btv, conf]);
+    if (btv !== null) put('topBT', btv, [conf, gp]);
+    S.disciplines.forEach(function (d, i) { const v = a.disc && a.disc[i]; if (isNum(v)) { const top = d.top; if (!(top > 0 && Number(v) > top * 1.25)) put('disc:' + d.name, v, [a.discGP && a.discGP[i]]); } });
     if (changed) { saveBook(); if (tab === 'book') renderBookView(); }
     if (added.length && window.__hrpcReportBook) { try { window.__hrpcReportBook(breed, sex, added, String(e.id), a.name || '', location.origin + location.pathname); } catch (x) { /* ignore */ } }
   }
@@ -1713,7 +1729,7 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.5.2 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.6.0 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
