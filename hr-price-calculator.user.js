@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.2.5
+// @version      1.2.6
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -45,7 +45,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.2.5' }; } }
+    runtime: { getManifest: function () { return { version: '1.2.6' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -110,7 +110,7 @@
     const fd = [];
     fd.push(FORM_ENTRY.breed + '=' + encodeURIComponent(breed)); fd.push(FORM_ENTRY.record + '=' + encodeURIComponent(it.label));
     fd.push(FORM_ENTRY.value + '=' + encodeURIComponent(String(it.value))); fd.push(FORM_ENTRY.link + '=' + encodeURIComponent(url));
-    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.5'));
+    fd.push(FORM_ENTRY.version + '=' + encodeURIComponent('Public ' + '1.2.6'));
     const body = fd.join('&'), target = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/formResponse';
     const ok = function () { const s = reportState(); s.sent[breed + '|' + it.key] = Math.max(s.sent[breed + '|' + it.key] || 0, it.value); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -200,7 +200,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.2.5 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.2.6 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -816,11 +816,12 @@
   function parseStatsText(raw) {
     const t = normalize(raw).replace(/\s+/g, ' ');
     const out = { confHigh: null, confLow: null, confMax: null, showMax: null, showCount: 0 };
-    const m = t.match(/All-?time Confo(?:rmation)?\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)/i);
+    // HRToolkit table "High Low Max Range Gap": row "All-time Confo" (older horses) or "Current Confo" (younger horses, e.g. "Current Confo 78.424 72.020 78.948 0.524")
+    const m = t.match(/(?:All-?time|Current) Confo(?:rmation)?\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)\s*(\d{2,3}\.\d+)/i);
     if (m) { out.confHigh = +m[1]; out.confLow = +m[2]; out.confMax = +m[3]; }
     const i = t.search(/Latest \d+ show results/i);
     if (i >= 0) {
-      const seg = t.slice(i, i + 12000), re = /\d{2}-\d{2}-\d{4}\s+[^#]*?(\d{2,3}\.\d{2,3})\s*#\d+\s*\/\s*\d+/g;
+      const seg = t.slice(i, i + 12000), re = /(\d{2,3}\.\d{2,3})\s*#\d+\s*\/\s*\d+/g;     // rows: date or "Today", category, points, #position/total
       let k;
       while ((k = re.exec(seg))) { const v = +k[1]; out.showCount++; if (out.showMax === null || v > out.showMax) out.showMax = v; }
     }
@@ -1559,7 +1560,7 @@
       (ui.chartWrap = el('div', { class: 'cv', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.2.5 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.2.6 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
