@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.9.1
+// @version      1.9.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.9.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.9.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -134,7 +134,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.9.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -242,7 +242,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.9.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.9.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1322,16 +1322,17 @@
       try { const inf = window.__hrpcSharedInfo && window.__hrpcSharedInfo(); if (inf) w.appendChild(el('div', { class: 'bkhint', text: inf })); } catch (e) { /* ignore */ }
       if (chrome.hrpcShared && chrome.hrpcReport) {
         const row = el('div', { class: 'bkbt' });
-        row.appendChild(el('button', { text: 'Load record file now', title: 'Fetches the record file and adds its entries; the better value stays', onclick: function () {
+        const col = function (btn, desc) { return el('div', { class: 'bkcol' }, [btn, el('div', { class: 'bkd', text: desc })]); };
+        row.appendChild(col(el('button', { class: 'bkb', text: 'Load record file', onclick: function () {
           bookMsg = 'Loading ...'; renderBookView(); const t0 = chrome.hrpcShared.get().fetched || 0;
           chrome.hrpcShared.check(function () { const ok = (chrome.hrpcShared.get().fetched || 0) > t0; if (ok) { bookStamp = 0; bookMergeShared(); } bookMsg = ok ? 'Record file loaded.' : 'The record file could not be loaded (switched off in the settings, or no connection). Nothing was changed.'; renderBookView(); });
-        } }));
-        const rb = el('button', { text: bookReset ? 'Tap again to reset' : 'Reset to record file', title: 'Throws away the record book of this device and builds it from the record file', onclick: function () {
+        } }), 'Adds the entries of the file to this device. Better values win, nothing is removed.'));
+        const rb = el('button', { class: 'bkb warn2', text: bookReset ? 'Tap again to reset' : 'Reset to record file', onclick: function () {
           if (!bookReset) { bookReset = true; renderBookView(); setTimeout(function () { if (bookReset) { bookReset = false; renderBookView(); } }, 4000); return; }
           bookReset = false; bookMsg = 'Loading ...'; renderBookView();
           chrome.hrpcReport.rebuildBook(function (n) { bookMsg = n < 0 ? 'The record file could not be loaded or has no record book yet. Nothing was changed.' : 'Done: ' + n + ' entries from the record file.'; renderBookView(); });
         } });
-        row.appendChild(rb); w.appendChild(row);
+        row.appendChild(col(rb, 'Starts over: this device\u2019s record book is replaced by the file. Entries only seen here are lost.')); w.appendChild(row);
         if (bookMsg) w.appendChild(el('div', { class: 'bkhint', text: bookMsg }));
       }
     };
@@ -1752,7 +1753,39 @@
     '.stk span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}',
     '.note{font-size:11px;color:#5b6866;margin:2px 0 6px}',
     '.ft{padding:6px 10px;font-size:11px;color:#5b6866;position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid #ddd8cc}',
-    '.ft a{color:#1e3c3e;text-decoration:underline;cursor:pointer}'
+    '.ft a{color:#1e3c3e;text-decoration:underline;cursor:pointer}',
+    /* look: a little more air and colour (later rules win) */
+    '#panel{border-radius:12px;border-color:#8fb0ae}',
+    '.hd{padding:10px 12px;background:linear-gradient(135deg,#1e3c3e,#266874)}.hd b{font-size:14px}',
+    '.tabs{background:#e9f1f1}.tab{padding:10px 2px}.tab.on{border-bottom-color:#3e8683;color:#1e3c3e}',
+    '.res{padding:12px 14px 14px;background:linear-gradient(#f2f8f8,#fff)}.res .r{margin:7px 0}.res .big{color:#1e3c3e}',
+    '.inw,.cv,.dsc,.bkw,.mx{padding:10px 14px 16px}',
+    '.hlp{padding:8px 14px 18px}.hlp h4{margin:18px 0 4px;color:#266874;border-bottom-color:#cfe0df}',
+    '.sec{margin:16px 0 6px;padding:4px 9px;background:#eaf3f3;border-left:3px solid #3e8683;border-radius:0 5px 5px 0;color:#266874}',
+    '.sec.big{background:#266874;color:#fff;border-left:0;border-radius:6px;padding:6px 10px;margin-top:6px;font-size:14px}',
+    '.cin{background:#eef5f5;padding:7px 9px;margin:8px 0 4px;color:#4f605f}',
+    '.row{margin:9px 0}.row input,.row select{padding:7px 6px;border-radius:6px}',
+    '.row input.man,.row select.man{background:#fdeee3;border-color:#e3a58e}',
+    '.hint{margin:0 0 8px;color:#6a7977}',
+    '.chk{padding:6px 0}',
+    '.ch{margin:18px 0 4px}.ch b{background:#3e8683}.chint{margin-bottom:6px}',
+    'table.cs td{padding:5px 6px}table.cs tr.tot td{background:#eaf3f3}',
+    'table.dt th,table.dt td{padding:7px 5px}table.dt th{color:#266874;border-bottom:1px solid #cfe0df}',
+    'table.bk th{color:#266874;padding:5px 3px}table.bk td{padding:7px 4px}table.bk td.me{background:#e1efee}table.bk tr.bsec td{background:#eaf3f3;color:#266874;padding:5px 6px}',
+    '.seg{border-color:#3e8683;margin:0 0 10px}.sg{padding:8px 4px;color:#266874}.sg.on{background:#3e8683;color:#fff}',
+    '.mxsel,select.addh{padding:8px;border-radius:6px;margin-bottom:10px}',
+    'button{padding:8px 12px;border-color:#3e8683;color:#266874;border-radius:6px}',
+    '.bkhint{margin:0 0 12px}',
+    '.bkbt{display:flex;gap:10px;margin:14px 0 6px}.bkcol{flex:1;min-width:0;display:flex;flex-direction:column}',
+    'button.bkb{width:100%;margin:0;padding:10px 6px;font-weight:700;background:#eaf3f3}',
+    'button.bkb.warn2{border-color:#cb775f;color:#a4513d;background:#fdf1ec}',
+    '.bkd{font-size:11px;line-height:1.35;color:#6a7977;margin-top:6px}',
+    '.cl{margin:2px 0 10px}.cr{gap:8px;margin:0;padding:8px 0;border-bottom:1px solid #e6eeee}.cr:last-child{border-bottom:0}',
+    'button.pin{padding:3px 10px}button.pin.on{background:#3e8683;border-color:#3e8683}',
+    '.leg{gap:6px;margin:6px 0 10px}.note{margin:4px 0 12px;color:#6a7977}',
+    '.cat{margin:14px 0}.cat .bars{padding:3px 0;background:#f2f7f7}.brow{margin:2px 0}.bar{height:12px;line-height:12px}',
+    '.ft{padding:9px 14px;background:#f4f8f8}',
+    '.warn{margin:8px 14px}'
   ].join('');
 
   function el(tag, props, kids) {
@@ -1810,7 +1843,7 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-        document.createTextNode(' · v1.9.1 · '), (ui.ftBreed = document.createElement('span'))
+        document.createTextNode(' · v1.9.2 · '), (ui.ftBreed = document.createElement('span'))
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -2060,7 +2093,12 @@
       w.appendChild(t);
     }
   }
-  function applyOpen() { ui.panel.style.display = open ? 'block' : 'none'; }
+  function fitPanel() {      // the panel must not reach under the address bar of the phone browser: leave room above
+    if (!ui.panel) return;
+    const vv = window.visualViewport, h = (vv && vv.height) || window.innerHeight || 700;
+    ui.panel.style.maxHeight = Math.max(260, Math.min(h * 0.8, h - 76 - 130)) + 'px';
+  }
+  function applyOpen() { ui.panel.style.display = open ? 'block' : 'none'; if (open) fitPanel(); }
   function setVisible(v) { if (!v) releasePad(); if (host) host.style.display = v ? 'block' : 'none'; if (pillHost) { pillHost.style.display = v ? 'block' : 'none'; if (v) placePill(); } }
 
   function saveRec(rec) { rec.updated = Date.now(); scheduleSave(); }
@@ -2838,7 +2876,8 @@
     new MutationObserver(scheduleTick).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     setInterval(scheduleTick, 3500);
     setInterval(placePill, 1200);
-    window.addEventListener('resize', placePill);
+    window.addEventListener('resize', function () { placePill(); fitPanel(); });
+    try { if (window.visualViewport) window.visualViewport.addEventListener('resize', fitPanel); } catch (e) { /* ignore */ }
     setTimeout(tick, 400);
     window.addEventListener('pagehide', flushSave);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushSave(); });
