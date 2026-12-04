@@ -3510,7 +3510,7 @@
     };
     const last = items[items.length - 1], wordOf = function (it) { return el('div', { style: 'font-size:10px;color:' + MK_TXT[mkZone(it.p)], text: MK_WORD[mkZone(it.p)] }); };
     const clamp = function (x) { return Math.min(90, Math.max(10, x)); };
-    if (items.length === 2 && Math.abs(pos(items[0].p) - pos(items[1].p)) < 27) {
+    if (items.length === 2 && (Math.abs(pos(items[0].p) - pos(items[1].p)) < 27 || (Math.abs(pos(items[0].p) - pos(items[1].p)) < 45 && items.some(function (i) { return i.p > 1.5; })))) {
       const lab = el('div', { style: 'position:absolute;left:' + Math.min(82, Math.max(18, (pos(items[0].p) + pos(items[1].p)) / 2)) + '%;top:34px;transform:translateX(-50%);text-align:center;line-height:1.15;white-space:nowrap' });
       lab.appendChild(lbl(items[0], '  ·  ')); lab.appendChild(lbl(items[1])); lab.appendChild(wordOf(last)); box.appendChild(lab);
     } else {
@@ -3530,7 +3530,7 @@
     const on = !!uiPref.showMarket;
     if (!chip) {
       chip = document.createElement('span'); chip.id = 'hrpc-mk-chip'; chip.setAttribute('role', 'switch');
-      chip.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); uiPref = { hidePrices: uiPref.hidePrices, showMarket: !uiPref.showMarket }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } mkTick(); };
+      chip.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); if (!(ev.target.closest && ev.target.closest('.hrpc-t'))) { mkDebug(); return; } uiPref = { hidePrices: uiPref.hidePrices, showMarket: !uiPref.showMarket }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } mkTick(); };
       chip.appendChild(el('span', { class: 'hrpc-l', text: 'Deal bar' }));
       chip.appendChild(el('span', { class: 'hrpc-t' }, [el('i')]));
     }
@@ -3540,6 +3540,26 @@
     kn.style.cssText = 'position:absolute;top:2px;left:' + (on ? 14 : 2) + 'px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s';
     if (hd) { hd.style.display = 'flex'; hd.style.alignItems = 'center'; if (chip.parentNode !== hd) hd.appendChild(chip); } else if (chip.parentNode !== document.body) document.body.appendChild(chip);
     chip.title = 'Deal bar ' + (on ? 'on' : 'off') + (mkStat ? ' (' + mkStat + ')' : ''); chip.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  function mkDebug() {   // tap on the words "Deal bar": shows a report that can be copied and sent
+    let box = document.getElementById('hrpc-mk-dbg');
+    if (box) { box.remove(); return; }
+    const L = [], links = document.querySelectorAll('a[href*="/market/trade/"]');
+    L.push('url ' + location.pathname + ' | trade links ' + links.length + ' | known trades ' + Object.keys((mkData && mkData.t) || {}).length + ' | horses with price ' + Object.keys((mkData && mkData.c) || {}).length + ' | stat ' + mkStat);
+    const seen = {};
+    Array.prototype.slice.call(links).forEach(function (a) {
+      const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id || seen[id] || Object.keys(seen).length >= 2) return; seen[id] = 1;
+      let card = a; while (card && card !== document.body && !card.querySelector('[class*="highestbid"]') && mkLeafPrices(card).length < 2) card = card.parentElement;
+      const t = mkData && mkData.t[id], c = t && mkData.c[t.h], lv = card && card !== document.body ? mkLeafPrices(card) : [];
+      L.push('--- trade ' + id + ' known=' + !!t + ' price=' + (c ? c.bo : '-') + ' card=' + (card && card !== document.body ? card.tagName + '.' + card.className : 'NOT FOUND') + ' leafPrices=' + lv.map(function (e) { return e.textContent.trim(); }).join(' ; '));
+      const base = (card && card !== document.body) ? card : a.parentElement && a.parentElement.parentElement;
+      if (base) L.push(base.outerHTML.replace(/\s+/g, ' ').replace(/ (style|src|srcset|data-[a-z-]+)="[^"]*"/g, '').slice(0, 2200));
+    });
+    box = el('div', { id: 'hrpc-mk-dbg', style: 'padding:8px;background:#fff;border:1px solid #999;margin:6px 0' });
+    const ta = el('textarea', { readonly: '', rows: '10', style: 'width:100%;font-size:11px;box-sizing:border-box' }); ta.value = L.join('\n');
+    box.appendChild(ta); box.appendChild(el('button', { text: 'Copy', style: 'margin-top:4px', onclick: function () { try { ta.select(); document.execCommand('copy'); } catch (e) { /* ignore */ } } }));
+    const hd = document.getElementById('hrpc-mk-chip'), host = hd && hd.parentElement && hd.parentElement.parentElement;
+    if (host) host.insertBefore(box, hd.parentElement.nextSibling); else document.body.insertBefore(box, document.body.firstChild);
   }
   function mkClear() { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); const c = document.getElementById('hrpc-mk-chip'); if (c) c.remove(); }
   function mkTick() {
@@ -3604,10 +3624,11 @@
     else { box.style.cssText = 'position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(92vw,420px);background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.3);z-index:2147482000;padding:6px'; document.body.appendChild(box); }
   }
   function mkLeafPrices(card) {
-    const out = [];
+    const out = [], re = /^(\d[\d\s .,]*|N\/A)$/i, hit = function (e) { return re.test((e.textContent || '').trim()); };
     Array.prototype.forEach.call(card.querySelectorAll('*'), function (e) {
-      if (e.children.length || !mkVisible(e) || e.closest('a')) return;
-      if (/^(\d[\d\s .,]*|N\/A)$/i.test((e.textContent || '').trim())) out.push(e);
+      if (!mkVisible(e) || e.closest('a') || !hit(e)) return;
+      for (let i = 0; i < e.children.length; i++) if (hit(e.children[i])) return;   // the innermost element that holds the number (icons next to it do not matter)
+      out.push(e);
     });
     return out;
   }
