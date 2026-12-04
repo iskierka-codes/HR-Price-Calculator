@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.11.2
+// @version      1.11.3
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.11.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.11.3' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -135,7 +135,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -235,7 +235,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.11.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.11.3'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -353,7 +353,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.11.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.11.3 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2221,7 +2221,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.11.2'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.11.3'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3235,7 +3235,7 @@
       box.appendChild(el('div', { class: 'gzm' }, [el('b', { text: v.conf.toFixed(3) }), el('span', { text: v.word + ' for these ratings' })]));
     }
     if (e) box.appendChild(el('div', { class: 'gzs' }, [['Lowest', e.min], ['Average', e.avg], ['Highest', e.max]].map(function (x) { return el('div', null, [el('em', { text: x[0] }), el('b', { text: Number(x[1]).toFixed(3) })]); })));
-    let note = 'Compared with horses that have exactly these ratings, as reported by other players (all-time confo). The breed does not matter: the ratings count the same in every breed.';
+    let note = 'Compared with horses that have exactly these ratings, as reported by other players (all-time highest confo score).';
     if (!e) note = (v.state === 'loading' ? 'Loading the comparison ... ' : 'No horse with these ratings has been reported yet. ') + 'This horse: ' + v.conf.toFixed(3) + '.';
     else if (e.n < 5) note = 'Not enough horses yet for a gauge (it needs 5). This horse: ' + v.conf.toFixed(3) + '.';
     else if (v.prelim) note += ' Preliminary: fewer than 10 horses so far.';
