@@ -91,6 +91,7 @@
     return out;
   }
   function sharedCheck(cb) {
+    ratingsCheck(true);      // the rating table has its own file and loads together with the records
     const st = sharedState(); const done = function (msg, data) { const s = sharedState(); s.status = msg; if (data) { s.data = data; s.fetched = Date.now(); } sharedSave(s); if (data) notifySettings(); if (cb) cb(); };
     if (!st.on) { done('Off.'); return; }
     const handle = function (status, text) {
@@ -125,7 +126,7 @@
     let n = 0; const b = st.data.book || {}; Object.keys(b).forEach(function (br) { ['Mare', 'Stallion'].forEach(function (sx) { Object.keys((b[br] || {})[sx] || {}).forEach(function (k) { n += b[br][sx][k].length; }); }); });
     return 'Shared record file loaded ' + new Date(st.fetched || 0).toLocaleString() + (st.data.updated ? ' (file dated ' + st.data.updated + ')' : '') + ': ' + n + ' record book entries.';
   };
-  setTimeout(function () { const st = sharedState(); if (st.on && (!st.data || Date.now() - (st.fetched || 0) > 6 * 3600 * 1000)) sharedCheck(); }, 2500);
+  setTimeout(function () { try { ratingsCheck(false); } catch (e) { /* ignore */ } const st = sharedState(); if (st.on && (!st.data || Date.now() - (st.fetched || 0) > 6 * 3600 * 1000)) sharedCheck(); }, 2500);
   /* ---- optional: report new records to the creator (Google Form). Only values read from the horse page that are above the shared record file; never manual entries. ---- */
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTo-KnpfQgmSCJdedzpH7NaYp7tW8q1zOM-LLq7ACjp4x1DSJIvetpN1ayWx6rmBORCA/exec';      // Google Apps Script web app that collects the reports (empty = reporting is off)
   const RKEY = 'hrpc_report';
@@ -271,11 +272,27 @@
     return out;
   }
   const ALL = 'all';
+  const REC = 'rec';
+  const RATINGS_URL = 'https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/ratings.json';
+  let ratBusy = false, ratFail = 0;
+  function ratingsCheck(force) {      // the table of all rating combinations (own file on GitHub, updated every night): at most every six hours, "Load record file" forces it
+    const rec = statsAll()[REC]; if (ratBusy || (ratFail && Date.now() - ratFail < 5 * 60000)) return;
+    if (!force && rec && rec.t && Date.now() - rec.t < 6 * 3600 * 1000) return;
+    ratBusy = true;
+    const done = function (map) { ratBusy = false; if (map) { ratFail = 0; try { statSetRec(map); } catch (e) { /* ignore */ } } else ratFail = Date.now(); };
+    const handle = function (status, text) { if (status < 200 || status >= 300 || String(text).length > 2000000) { done(null); return; } let j = null; try { j = JSON.parse(text); } catch (e) { j = null; } const m = j && j.combos ? cleanStats({ ok: true, combos: j.combos }) : null; done(m && Object.keys(m).length ? m : null); };
+    const url = RATINGS_URL + '?t=' + Date.now();
+    try {
+      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'GET', url: url, timeout: 20000, onload: function (r) { handle(r.status, r.responseText); }, onerror: function () { done(null); }, ontimeout: function () { done(null); } });
+      else fetch(url).then(function (r) { return r.text().then(function (t) { handle(r.status, t); }); }).catch(function () { done(null); });
+    } catch (e) { done(null); }
+  }
+  function statSetRec(map) { const c = statsAll(); c[REC] = { t: Date.now(), data: map }; gset(STSKEY, JSON.stringify(c)); if (window.__hrpcStatChanged) { try { window.__hrpcStatChanged(); } catch (e) { /* ignore */ } } }      // rating table from ratings.json
   function statsFetch() {
-    const breed = ALL; if (!SCRIPT_URL || fetching[breed]) return; fetching[breed] = true;
+    const breed = ALL, c0 = statsAll()[ALL]; if (!SCRIPT_URL || fetching[breed] || (c0 && c0.f && Date.now() - c0.f < 5 * 60000)) return; fetching[breed] = true;      // after a failed try, wait five minutes
     const done = function (data) {
       delete fetching[breed]; const c = statsAll(), old = c[breed];
-      c[breed] = data ? { t: Date.now(), data: data } : { t: Date.now() - 23 * 3600 * 1000, data: old ? old.data : null };      // a failed try is repeated after an hour
+      c[breed] = data ? { t: Date.now(), data: data } : { t: old ? old.t : 0, data: old ? old.data : null, f: Date.now() };
       const ks = Object.keys(c); if (ks.length > 12) ks.sort(function (a, b) { return (c[a].t || 0) - (c[b].t || 0); }).slice(0, ks.length - 12).forEach(function (k) { delete c[k]; });
       gset(STSKEY, JSON.stringify(c));
       if (window.__hrpcStatChanged) { try { window.__hrpcStatChanged(); } catch (e) { /* ignore */ } }
@@ -288,11 +305,14 @@
     } catch (e) { done(null); }
   }
   window.__hrpcStatLookup = function (code) {
-    const c = statsAll()[ALL]; if (!c || !c.t || Date.now() - c.t > 24 * 3600 * 1000) statsFetch();
-    const e = c && c.data && c.data[code]; if (!e) return null;
+    const rec = statsAll()[REC]; ratingsCheck(false);
+    if (rec && rec.data) { const r = rec.data[code]; return r ? { n: r[0], min: r[1], avg: r[2], max: r[3], q: r.length === 8 ? r.slice(4, 8) : null } : null; }      // table from ratings.json: no request to the collector
+    const c = statsAll()[ALL], e = c && c.data && c.data[code], age = c && c.t ? Date.now() - c.t : Infinity;
+    if (age > (e && e[0] >= 10 ? 3600 * 1000 : 10 * 60 * 1000)) statsFetch();      // table of the collector: refreshed after an hour, after ten minutes while this combination has fewer than ten horses or is missing
+    if (!e) return null;
     return { n: e[0], min: e[1], avg: e[2], max: e[3], q: e.length === 8 ? e.slice(4, 8) : null };
   };
-  window.__hrpcStatState = function () { const c = statsAll()[ALL]; return c ? 'ready' : 'loading'; };
+  window.__hrpcStatState = function () { const rec = statsAll()[REC]; if (rec && rec.data) return 'ready'; const c = statsAll()[ALL]; return c ? 'ready' : 'loading'; };
   window.__hrpcStatNotice = function () { return !!SCRIPT_URL && !statState().notice && statShare(); };
   window.__hrpcStatNoticeDone = function () { const s = statState(); s.notice = true; statSave(s); };
   chrome.hrpcStat = { get: function () { return { share: statShare() }; }, set: function (on) { const s = statState(); s.share = !!on; s.notice = true; statSave(s); } };
