@@ -215,8 +215,11 @@
   const statState = function () { const raw = gget(STKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } v = v || {}; v.sent = v.sent || {}; return v; };
   const statSave = function (s) { gset(STKEY, JSON.stringify(s)); };
   const statShare = function () { const s = statState(); if (typeof s.share === 'boolean') return s.share; return reportState().mode !== 'off'; };      // on by default; "Never send" of the record book is respected
-  const SENT_MAX = 5000, BATCH = 40, GAP = 8000;      // remembered horses, horses per request, pause between two requests
-  let sTimer = null;
+  const SENT_MAX = 5000, BATCH = 40, GAP = 4000;      // remembered horses, horses per request, pause between two requests
+  let sTimer = null, okAt = 0;
+  const statEv = function () { if (window.__hrpcStatEvent) { try { window.__hrpcStatEvent(); } catch (e) { /* ignore */ } } };
+  window.__hrpcStatInfo = function (id, confo) { const s = statState(), o = s.sent[id]; if (o && confo <= o[0] + 1e-9) return 'sent'; if (s.q && s.q[id]) return 'queued'; return statShare() ? 'none' : 'off'; };
+  window.__hrpcStatPending = function () { const s = statState(); return { n: Object.keys(s.q || {}).length, fail: !!s.fail, okAt: okAt }; };
   const statPlan = function (ms) { if (!sTimer) sTimer = setTimeout(statFlush, ms); };
   function statFlush() {
     sTimer = null;
@@ -233,9 +236,9 @@
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][2] <= x.c) delete t.q[x.id]; });
       const ks = Object.keys(t.sent); if (ks.length > SENT_MAX) ks.sort(function (a, b) { return t.sent[a][1] - t.sent[b][1]; }).slice(0, ks.length - SENT_MAX).forEach(function (k) { delete t.sent[k]; });
-      statSave(t); if (Object.keys(t.q).length) statPlan(GAP + 500);
+      statSave(t); okAt = Date.now(); statEv(); if (Object.keys(t.q).length) statPlan(GAP + 500);
     };
-    const fail = function () { const t = statState(); t.fail = Date.now(); statSave(t); statPlan(5 * 60000 + 100); };
+    const fail = function () { const t = statState(); t.fail = Date.now(); statSave(t); statEv(); statPlan(5 * 60000 + 100); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
       else fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body }).then(ok).catch(fail);
@@ -249,9 +252,9 @@
     if (s.q[id] && s.q[id][2] >= confo) return;
     if (Object.keys(s.q).length >= 2000) return;      // never grow without a limit
     s.q[id] = [String(breed).slice(0, 60), String(code), confo]; statSave(s);
-    statPlan(2500);
+    statPlan(1000); statEv();
   };
-  if (SCRIPT_URL) { try { if (Object.keys(statState().q || {}).length) statPlan(3000); } catch (e) { /* ignore */ } }
+  if (SCRIPT_URL) { try { if (Object.keys(statState().q || {}).length) statPlan(1000); } catch (e) { /* ignore */ } }
   let stMem = null; const fetching = {};
   const statsAll = function () { if (stMem) return stMem; const raw = gget(STSKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } return (stMem = v || {}); };
   function cleanStats(j) {      // whitelist: only codes of seven characters and plausible numbers
@@ -2131,7 +2134,7 @@
     ui.title = el('b', { text: 'Price' });
     ui.panel = el('div', { id: 'panel' }, [
       el('div', { class: 'top' }, [
-      el('div', { class: 'hd' }, [ui.title, el('span', { class: 'x', text: '✕', onclick: function () { open = false; applyOpen(); } })]),
+      el('div', { class: 'hd' }, [ui.title, el('span', { class: 'hr', style: 'display:flex;align-items:center;gap:12px' }, [(ui.sentMark = el('span', { class: 'smk', style: 'font-size:14px;opacity:.75;display:none' })), el('span', { class: 'x', text: '✕', onclick: function () { open = false; applyOpen(); } })])]),
       el('div', { class: 'tabs' }, [
         (ui.tabPrice = el('span', { class: 'tab on', text: 'Price', onclick: function () { showTab('price'); } })),
         (ui.tabCalc = el('span', { class: 'tab', text: 'Details', onclick: function () { showTab('calc'); } })),
@@ -2159,7 +2162,8 @@
       el('div', { class: 'ft' }, [
         el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
           document.createTextNode(' · v1.11.0 test · '), (ui.ftBreed = document.createElement('span'), null),
-          (ui.ftPrice = el('a', { class: 'ftp', text: 'Prices: shown', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } }))]),
+          (ui.ftPrice = el('a', { class: 'ftp', text: 'Prices: shown', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } })),
+          (ui.ftSend = el('span', { class: 'fts' }))]),
         (ui.stSel = el('select', { class: 'stsel', title: 'Design', onchange: function () { applyTheme(ui.stSel.value, true); } },
           THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))
       ])
@@ -3187,6 +3191,25 @@
     return { label: 'CONFO VS ' + v.text, value: v.pos !== null ? v.word : (v.e ? 'few data' : (v.state === 'loading' ? '...' : 'no data')) };
   }
 
+  let sendFlash = null;
+  function updateSend() {      // footer: what is being sent right now; header mark: is this horse in the statistics with its current confo
+    try {
+      const p = window.__hrpcStatPending ? window.__hrpcStatPending() : null;
+      if (ui.ftSend) {
+        let t = '';
+        if (p && p.n > 0) t = ' · ' + (p.fail ? 'Will retry sending ' : 'Sending ') + p.n + (p.n === 1 ? ' horse' : ' horses') + (p.fail ? '' : ' ...');
+        else if (p && p.okAt && Date.now() - p.okAt < 6000) { t = ' · Sent'; clearTimeout(sendFlash); sendFlash = setTimeout(updateSend, 6200); }
+        ui.ftSend.textContent = t;
+      }
+      if (ui.sentMark) {
+        const rec = horses[curId], a = rec && rec.auto;
+        const st = a && a.rtCode && isNum(a.confAllTime) && window.__hrpcStatInfo ? window.__hrpcStatInfo(rec.id, Number(a.confAllTime)) : 'none';
+        ui.sentMark.style.display = st === 'sent' || st === 'queued' ? '' : 'none';
+        ui.sentMark.textContent = st === 'sent' ? '\u2713' : '\u2191';
+        ui.sentMark.title = st === 'sent' ? 'Sent: this horse is in the rating statistics with its current confo.' : 'Waiting to be sent to the rating statistics.';
+      }
+    } catch (e) { /* ignore */ }
+  }
   function renderResult() {
     const rec = horses[curId]; if (!rec || !ui.result) return;
     if (ui.panel) { ui.panel.classList.toggle('unk', !breedInfo.known); if (!breedInfo.known && tab !== 'price' && tab !== 'help' && tab !== 'book') showTab('price'); }
@@ -3214,6 +3237,7 @@
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
     const hide = !!uiPref.hidePrices, rb = hide ? ratingBarCard(rec) : null;
     if (ui.ftPrice) ui.ftPrice.textContent = 'Prices: ' + (hide ? 'hidden' : 'shown');
+    updateSend();
     if (ui.tabPrice) ui.tabPrice.textContent = hide ? 'Overview' : 'Price';
     if (ui.tabCalc) { ui.tabCalc.style.display = hide ? 'none' : ''; if (hide && tab === 'calc') showTab('price'); }
     setFab(hide ? (rb ? 'Confo vs ' + rb.label.slice(9) + ': ' + rb.value : 'Prices hidden') : 'SB ' + r.sbShort, hide ? null : 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
@@ -3339,6 +3363,7 @@
       if (r[KEY_CMP] && Array.isArray(r[KEY_CMP].list)) cmp = { base: r[KEY_CMP].base || null, list: r[KEY_CMP].list.filter(function (e) { return e && e.id; }).slice(0, 8) };
     } catch (e) { console.warn('HR Price Calculator: storage not available', e); }
     try { buildUI(); } catch (e) { console.error('HR Price Calculator: UI failed', e); return; }
+    window.__hrpcStatEvent = updateSend;
     window.__hrpcStatChanged = function () { try { renderResult(); renderChartView(); } catch (e) { /* ignore */ } };
     try {
       chrome.storage.onChanged.addListener(function (ch, area) {
