@@ -3492,10 +3492,11 @@
   }
   /* items: [{k:'SB'|'Bid'|'BO', v:number}], 100 % = the calculated (rounded) Buy Out of the horse */
   function mkBarEl(items, c) {
-    const base = c.bo; if (!base || !items.length) return null;
+    const base = c.bs ? c.bo : Math.max(5000, Math.round(c.bo / 5000) * 5000); if (!base || !items.length) return null;
+    c = { bo: base, bs: c.bs || (base >= 1e6 ? (base / 1e6) + 'm' : (base / 1e3) + 'k') };
     items = items.map(function (i) { return { k: i.k, v: i.v, p: i.v / base }; });
     const pos = function (p) { return Math.max(0, Math.min(p, 1.5)) / 1.5 * 100; };
-    const box = el('div', { 'data-hrpc-bar': '1', style: 'position:relative;height:58px;margin:8px 10px 4px;font:12px/1.2 Roboto,Arial,sans-serif;color:#0f1c2b;clear:both;text-align:left' });
+    const box = el('div', { 'data-hrpc-bar': '1', style: 'position:relative;height:58px;margin:8px 10px 20px;font:12px/1.2 Roboto,Arial,sans-serif;color:#0f1c2b;clear:both;text-align:left' });
     box.appendChild(el('div', { style: 'position:absolute;left:' + pos(1) + '%;top:0;transform:translateX(-50%);font-size:10px;color:#5b6872;white-space:nowrap', text: 'calculated BO ' + (c.bs || fmt(base)) + ' = 100%' }));
     const bar = el('div', { style: 'position:absolute;left:0;right:0;top:17px;height:8px;border-radius:4px;overflow:hidden;display:flex' });
     [40, 20, 20, 20].forEach(function (w, i) { bar.appendChild(el('div', { style: 'width:' + w + '%;background:' + MK_COL[i] })); });
@@ -3509,7 +3510,7 @@
     };
     const last = items[items.length - 1], wordOf = function (it) { return el('div', { style: 'font-size:10px;color:' + MK_TXT[mkZone(it.p)], text: MK_WORD[mkZone(it.p)] }); };
     const clamp = function (x) { return Math.min(90, Math.max(10, x)); };
-    if (items.length === 2 && Math.abs(pos(items[0].p) - pos(items[1].p)) < 18) {
+    if (items.length === 2 && Math.abs(pos(items[0].p) - pos(items[1].p)) < 27) {
       const lab = el('div', { style: 'position:absolute;left:' + Math.min(82, Math.max(18, (pos(items[0].p) + pos(items[1].p)) / 2)) + '%;top:34px;transform:translateX(-50%);text-align:center;line-height:1.15;white-space:nowrap' });
       lab.appendChild(lbl(items[0], '  ·  ')); lab.appendChild(lbl(items[1])); lab.appendChild(wordOf(last)); box.appendChild(lab);
     } else {
@@ -3526,13 +3527,19 @@
   function mkChip() {
     let chip = document.getElementById('hrpc-mk-chip');
     const hd = Array.prototype.slice.call(document.querySelectorAll('h1,h2,h3,h4,h5')).filter(function (h) { return /market\s*overview/i.test(h.textContent) && h.textContent.length < 60; })[0];
+    const on = !!uiPref.showMarket;
     if (!chip) {
       chip = document.createElement('span'); chip.id = 'hrpc-mk-chip'; chip.setAttribute('role', 'switch');
       chip.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); uiPref = { hidePrices: uiPref.hidePrices, showMarket: !uiPref.showMarket }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } mkTick(); };
+      chip.appendChild(el('span', { class: 'hrpc-l', text: 'Deal bar' }));
+      chip.appendChild(el('span', { class: 'hrpc-t' }, [el('i')]));
     }
-    chip.style.cssText = hd ? 'float:right;margin:4px 0 0 10px;background:#0f1c2b;color:#fff;font:12px/1 Roboto,Arial,sans-serif;padding:6px 10px;border-radius:12px;cursor:pointer;user-select:none;white-space:nowrap' : 'position:fixed;right:8px;bottom:8px;z-index:2147483000;background:#0f1c2b;color:#fff;font:11px Roboto,Arial,sans-serif;padding:5px 10px;border-radius:12px;cursor:pointer;opacity:.85;user-select:none';
-    if (hd) { if (chip.parentNode !== hd) hd.insertBefore(chip, hd.firstChild); } else if (chip.parentNode !== document.body) document.body.appendChild(chip);
-    chip.textContent = 'Deal bar: ' + (uiPref.showMarket ? 'on' : 'off') + (uiPref.showMarket && mkStat ? ' (' + mkStat + ')' : ''); chip.setAttribute('aria-checked', uiPref.showMarket ? 'true' : 'false');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:7px;font:12px/1 Roboto,Arial,sans-serif;font-weight:400;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.78);cursor:pointer;user-select:none;white-space:nowrap;' + (hd ? 'margin-left:auto' : 'position:fixed;right:8px;bottom:8px;z-index:2147483000;background:#0f1c2b;padding:6px 10px;border-radius:12px');
+    const tr = chip.querySelector('.hrpc-t'), kn = tr.firstChild;
+    tr.style.cssText = 'position:relative;display:inline-block;width:26px;height:14px;border-radius:7px;background:' + (on ? '#5aa469' : 'rgba(255,255,255,.28)') + ';transition:background .15s';
+    kn.style.cssText = 'position:absolute;top:2px;left:' + (on ? 14 : 2) + 'px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s';
+    if (hd) { hd.style.display = 'flex'; hd.style.alignItems = 'center'; if (chip.parentNode !== hd) hd.appendChild(chip); } else if (chip.parentNode !== document.body) document.body.appendChild(chip);
+    chip.title = 'Deal bar ' + (on ? 'on' : 'off') + (mkStat ? ' (' + mkStat + ')' : ''); chip.setAttribute('aria-checked', on ? 'true' : 'false');
   }
   function mkClear() { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); const c = document.getElementById('hrpc-mk-chip'); if (c) c.remove(); }
   function mkTick() {
@@ -3547,17 +3554,17 @@
       if (!mkData) return;
     }
     if (isTrade) { mkTrade(/^\/market\/trade\/(\d+)/.exec(path)[1]); return; }
-    let n = 0, k = 0; const seen = {};
+    let n = 0, k = 0, r = 0; const seen = {};
     document.querySelectorAll('a[href*="/market/trade/"]').forEach(function (a) {
       const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id || seen[id]) return;
       let card = a;
-      while (card && card !== document.body && !card.querySelector('[class*="highestbid"]')) card = card.parentElement;
+      while (card && card !== document.body && !card.querySelector('[class*="highestbid"]') && mkLeafPrices(card).length < 2) card = card.parentElement;
       if (!card || card === document.body) return;
       seen[id] = 1; n++;
       if (mkData.t[id] && mkData.c[mkData.t[id].h]) k++;
-      mkCard(card, id);
+      if (mkCard(card, id)) r++;
     });
-    mkStat = k + '/' + n;
+    mkStat = k + '/' + n + ' ' + r;
   }
   function mkTradeInfo() {
     const txt = document.body.innerText || '', num = function (re) { const m = re.exec(txt); return m ? mkNum(m[1]) : null; };
@@ -3596,23 +3603,36 @@
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
     else { box.style.cssText = 'position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(92vw,420px);background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.3);z-index:2147482000;padding:6px'; document.body.appendChild(box); }
   }
+  function mkLeafPrices(card) {
+    const out = [];
+    Array.prototype.forEach.call(card.querySelectorAll('*'), function (e) {
+      if (e.children.length || !mkVisible(e) || e.closest('a')) return;
+      if (/^(\d[\d\s .,]*|N\/A)$/i.test((e.textContent || '').trim())) out.push(e);
+    });
+    return out;
+  }
+  function mkCommon(a, b) { let x = a; while (x && !x.contains(b)) x = x.parentElement; return x; }
+  function mkFlexRow(e) { const cs = getComputedStyle(e); return cs.display.indexOf('flex') >= 0 && cs.flexDirection.indexOf('column') < 0; }
   function mkCard(card, id) {
     const t = mkData && mkData.t[id], c = t && mkData.c[t.h];
-    const rows = card.querySelectorAll('.market-office-table-row-offers'), list = rows.length ? Array.prototype.slice.call(rows) : [card.querySelector('[class*="highestbid"]').parentElement];
-    list.forEach(function (row) {
-      let bar = row.nextElementSibling; if (bar && !bar.hasAttribute('data-hrpc-bar')) bar = null;
-      if (!c) { if (bar) bar.remove(); return; }
-      const bidEl = row.querySelector('[class*="highestbid"]'), autoEl = row.querySelector('[class*="autobuy"]');
-      if (!bidEl && !autoEl) return;
-      const bid = bidEl ? mkNum(bidEl.innerText || bidEl.textContent) : null, auto = autoEl ? mkNum(autoEl.innerText || autoEl.textContent) : null;
-      const items = []; if (bid !== null) items.push({ k: 'Bid', v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
-      const vis = mkVisible(row), sig = items.map(function (i) { return i.k + i.v; }).join('|') + '|' + c.bo;
-      if (bar && bar.dataset.sig === sig) { bar.style.display = vis ? '' : 'none'; return; }
-      if (bar) bar.remove();
-      const nb = mkBarEl(items, c); if (!nb) return;
-      nb.dataset.sig = sig; nb.style.display = vis ? '' : 'none';
-      row.parentNode.insertBefore(nb, row.nextSibling);
-    });
+    let old = card.querySelector('[data-hrpc-bar]');
+    if (!c) { if (old) old.remove(); return false; }
+    const vis = function (sel) { return Array.prototype.filter.call(card.querySelectorAll(sel), mkVisible)[0] || null; };
+    let be = vis('[class*="highestbid"]'), ae = vis('[class*="autobuy"]');
+    if (!be && !ae) { const lv = mkLeafPrices(card); be = lv[0] || null; ae = lv[1] || null; }
+    if (!be && !ae) return false;
+    const bid = be ? mkNum(be.textContent) : null, auto = ae ? mkNum(ae.textContent) : null;
+    const items = []; if (bid !== null) items.push({ k: 'Bid', v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
+    const sig = items.map(function (i) { return i.k + i.v; }).join('|') + '|' + c.bo + '|' + (c.bs || '');
+    if (old && old.dataset.sig === sig && old.isConnected) return true;
+    if (old) old.remove();
+    const nb = mkBarEl(items, c); if (!nb) return false;
+    nb.dataset.sig = sig; nb.style.flex = '0 0 100%'; nb.style.width = 'auto';
+    let row = be && ae ? mkCommon(be, ae) : (be || ae);
+    if (!row || row === card || !card.contains(row)) { card.appendChild(nb); return true; }
+    while (row.parentElement && row.parentElement !== card && mkFlexRow(row.parentElement)) row = row.parentElement;
+    row.parentNode.insertBefore(nb, row.nextSibling);
+    return true;
   }
 
   /* ---------- start ---------- */
