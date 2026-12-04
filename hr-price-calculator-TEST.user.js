@@ -219,6 +219,7 @@
   let sTimer = null, okAt = 0;
   const statEv = function () { if (window.__hrpcStatEvent) { try { window.__hrpcStatEvent(); } catch (e) { /* ignore */ } } };
   window.__hrpcStatInfo = function (id, confo) { const s = statState(), o = s.sent[id]; if (o && confo <= o[0] + 1e-9) return 'sent'; if (s.q && s.q[id]) return 'queued'; return statShare() ? 'none' : 'off'; };
+  window.__hrpcStatSendNow = function () { const s = statState(); delete s.fail; s.last = 0; statSave(s); clearTimeout(sTimer); sTimer = null; statFlush(); };
   window.__hrpcStatPending = function () { const s = statState(); return { n: Object.keys(s.q || {}).length, fail: !!s.fail, okAt: okAt }; };
   const statPlan = function (ms) { if (!sTimer) sTimer = setTimeout(statFlush, ms); };
   function statFlush() {
@@ -1831,7 +1832,8 @@
   const THEME_CSS = [
     '.lvc{display:none}',
     '#panel:not([class*=th-]) .lvc{display:flex;gap:8px;padding:10px 14px 2px}#panel:not([class*=th-]) .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 0;border-radius:8px;background:#f2efe6}#panel:not([class*=th-]) .lc em{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6a7775}#panel:not([class*=th-]) .lc b{font-size:17px;font-weight:700;color:#1e3c3e}#panel:not([class*=th-]) .lc u{text-decoration:none;font-size:10px;font-weight:600;color:#3e8683}#panel:not([class*=th-]) .lc.hl{background:#1e3c3e}#panel:not([class*=th-]) .lc.hl em,#panel:not([class*=th-]) .lc.hl u{color:#bfdcdb}#panel:not([class*=th-]) .lc.hl b{color:#fff}',
-    '.ft{display:flex;align-items:center;gap:8px}.ftl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ft{display:flex;flex-direction:column;gap:6px}.ft1,.ft2{display:flex;align-items:center;gap:8px}.ftl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.tg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}.trk{width:30px;height:17px;border-radius:99px;background:rgba(120,135,135,.5);position:relative;flex:none;transition:background .15s}.trk i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}.tg.on .trk{background:#3e8683}.tg.on .trk i{left:15px}.ftt{margin-left:auto;display:inline-flex;align-items:center;gap:6px}.smk{font-size:9px!important;font-variant:small-caps;letter-spacing:.05em;opacity:.65!important}.hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fts{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.stsel{flex:none;font-size:11px;padding:2px 4px;margin:0;border:1px solid #b9c7c6;border-radius:5px;background:#fff;color:#1e3c3e;max-width:128px}',
     /* 1 Boho paper */
     TH('boho', [
@@ -2134,7 +2136,7 @@
     ui.title = el('b', { text: 'Price' });
     ui.panel = el('div', { id: 'panel' }, [
       el('div', { class: 'top' }, [
-      el('div', { class: 'hd' }, [ui.title, el('span', { class: 'hr', style: 'display:flex;align-items:center;gap:12px' }, [(ui.sentMark = el('span', { class: 'smk', style: 'font-size:14px;opacity:.75;display:none' })), el('span', { class: 'x', text: '✕', onclick: function () { open = false; applyOpen(); } })])]),
+      el('div', { class: 'hd' }, [ui.title, el('span', { class: 'hr', style: 'display:flex;align-items:center;gap:12px' }, [(ui.sentMark = el('span', { class: 'smk', style: 'font-size:12px;opacity:.8;display:none;white-space:nowrap' })), el('span', { class: 'x', text: '✕', onclick: function () { open = false; applyOpen(); } })])]),
       el('div', { class: 'tabs' }, [
         (ui.tabPrice = el('span', { class: 'tab on', text: 'Price', onclick: function () { showTab('price'); } })),
         (ui.tabCalc = el('span', { class: 'tab', text: 'Details', onclick: function () { showTab('calc'); } })),
@@ -2160,12 +2162,17 @@
       (ui.bookWrap = el('div', { class: 'bkw', style: 'display:none' })),
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
-        el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-          document.createTextNode(' · v1.11.0 test · '), (ui.ftBreed = document.createElement('span'), null),
-          (ui.ftPrice = el('a', { class: 'ftp', text: 'Prices: shown', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } })),
-          (ui.ftSend = el('span', { class: 'fts' }))]),
-        (ui.stSel = el('select', { class: 'stsel', title: 'Design', onchange: function () { applyTheme(ui.stSel.value, true); } },
-          THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))
+        el('div', { class: 'ft1' }, [
+          (ui.ftPrice = el('span', { class: 'tg on', role: 'switch', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Show prices' })])),
+          el('span', { class: 'ftt' }, [el('span', { text: 'Theme' }),
+            (ui.stSel = el('select', { class: 'stsel', title: 'Theme', onchange: function () { applyTheme(ui.stSel.value, true); } },
+              THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))])
+        ]),
+        el('div', { class: 'ft2' }, [
+          el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
+            document.createTextNode(' · v1.11.0 test'), (ui.ftBreed = document.createElement('span'), null)]),
+          (ui.ftSend = el('span', { class: 'fts' }))
+        ])
       ])
     ]);
     sr.appendChild(ui.panel);
@@ -3196,17 +3203,19 @@
     try {
       const p = window.__hrpcStatPending ? window.__hrpcStatPending() : null;
       if (ui.ftSend) {
-        let t = '';
-        if (p && p.n > 0) t = ' · ' + (p.fail ? 'Will retry sending ' : 'Sending ') + p.n + (p.n === 1 ? ' horse' : ' horses') + (p.fail ? '' : ' ...');
-        else if (p && p.okAt && Date.now() - p.okAt < 6000) { t = ' · Sent'; clearTimeout(sendFlash); sendFlash = setTimeout(updateSend, 6200); }
-        ui.ftSend.textContent = t;
+        ui.ftSend.textContent = '';
+        if (p && p.n > 0 && p.fail) {
+          ui.ftSend.appendChild(document.createTextNode(p.n + ' not sent yet \u00b7 '));
+          ui.ftSend.appendChild(el('a', { text: 'Send now', title: 'Try again right now (it also retries by itself)', onclick: function () { if (window.__hrpcStatSendNow) window.__hrpcStatSendNow(); updateSend(); } }));
+        } else if (p && p.n > 0) ui.ftSend.textContent = 'Sending ' + p.n + (p.n === 1 ? ' horse' : ' horses') + ' ...';
+        else if (p && p.okAt && Date.now() - p.okAt < 6000) { ui.ftSend.textContent = 'Sent'; clearTimeout(sendFlash); sendFlash = setTimeout(updateSend, 6200); }
       }
       if (ui.sentMark) {
         const rec = horses[curId], a = rec && rec.auto;
         const st = a && a.rtCode && isNum(a.confAllTime) && window.__hrpcStatInfo ? window.__hrpcStatInfo(rec.id, Number(a.confAllTime)) : 'none';
         ui.sentMark.style.display = st === 'sent' || st === 'queued' ? '' : 'none';
-        ui.sentMark.textContent = st === 'sent' ? '\u2713' : '\u2191';
-        ui.sentMark.title = st === 'sent' ? 'Sent: this horse is in the rating statistics with its current confo.' : 'Waiting to be sent to the rating statistics.';
+        ui.sentMark.textContent = st === 'sent' ? '\u2713 included in the statistics' : 'not yet included';
+        ui.sentMark.title = st === 'sent' ? 'This horse is part of the shared rating statistics with its current confo.' : 'This horse has not been sent to the shared rating statistics yet.';
       }
     } catch (e) { /* ignore */ }
   }
@@ -3215,7 +3224,7 @@
     if (ui.panel) { ui.panel.classList.toggle('unk', !breedInfo.known); if (!breedInfo.known && tab !== 'price' && tab !== 'help' && tab !== 'book') showTab('price'); }
     if (!breedInfo.known) {   // breed without its own settings: no numbers at all, only the offer to set it up
       ui.title.textContent = rec.auto.name || ('Horse ' + rec.id);
-      ui.result.textContent = ''; ui.warn.textContent = ''; ui.ftBreed.textContent = breedInfo.breed || 'breed not found'; if (ui.ftPrice) ui.ftPrice.textContent = 'Prices: ' + (uiPref.hidePrices ? 'hidden' : 'shown');
+      ui.result.textContent = ''; ui.warn.textContent = ''; ui.ftBreed.textContent = breedInfo.breed || 'breed not found'; if (ui.ftPrice) ui.ftPrice.classList.toggle('on', !uiPref.hidePrices);
       ui.result.appendChild(el('div', { class: 'warn' }, [document.createTextNode(breedInfo.detected ? 'This breed (' + breedInfo.breed + ') has not been saved yet, so there are no values for it and nothing can be calculated. Set up the breed once, and prices will appear here. ' : 'The breed could not be found on this page, so nothing can be calculated. Choose the breed in the field "Breed" below (the list shows the breeds you have saved). '), (breedInfo.detected ? el('a', { text: 'Set up this breed and its settings', style: 'text-decoration:underline;cursor:pointer;font-weight:700', onclick: function () { openSettings('game'); } }) : document.createTextNode(''))]));
       setFab('', null, '', '', '');
       return;
@@ -3236,7 +3245,7 @@
     }
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
     const hide = !!uiPref.hidePrices, rb = hide ? ratingBarCard(rec) : null;
-    if (ui.ftPrice) ui.ftPrice.textContent = 'Prices: ' + (hide ? 'hidden' : 'shown');
+    if (ui.ftPrice) ui.ftPrice.classList.toggle('on', !hide);
     updateSend();
     if (ui.tabPrice) ui.tabPrice.textContent = hide ? 'Overview' : 'Price';
     if (ui.tabCalc) { ui.tabCalc.style.display = hide ? 'none' : ''; if (hide && tab === 'calc') showTab('price'); }
