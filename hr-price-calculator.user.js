@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.11.3
+// @version      1.11.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.11.3' }; } }
+    runtime: { getManifest: function () { return { version: '1.11.5' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -135,7 +135,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.5'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -235,7 +235,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.11.3'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.11.5'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -353,7 +353,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.11.3 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.11.5 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2221,7 +2221,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.11.3'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.11.5'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2792,8 +2792,37 @@
     return true;
   }
 
+  /* a big layer of the site itself (opened phone menu, dialog) covers the page: the bar steps back until it is closed */
+  function siteLayerOpen() {
+    try {
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      if (vw >= 700) return false;
+      const hero = (function () { try { return findHero(); } catch (e) { return null; } })();
+      const pts = [[vw / 2, vh * 0.3], [vw / 2, vh * 0.6], [vw * 0.12, vh * 0.45], [vw * 0.88, vh * 0.8]];
+      for (let i = 0; i < pts.length; i++) {
+        const stack = document.elementsFromPoint(pts[i][0], pts[i][1]);
+        for (let j = 0; j < stack.length; j++) {
+          for (let e = stack[j]; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+            if (e === pillHost || e === host || e.contains(pillHost) || (hero && e.contains(hero))) break;
+            const cs = getComputedStyle(e);
+            if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+            if (cs.position === 'absolute' && !(parseInt(cs.zIndex, 10) >= 1)) continue;
+            if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < 0.5) continue;
+            const r = e.getBoundingClientRect();
+            if (r.width < vw * 0.85 || r.height < vh * 0.5 || (cs.position === 'absolute' && r.height > vh * 3)) continue;
+            const m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || ''), a = m ? (m[1].split(',')[3] === undefined ? 1 : parseFloat(m[1].split(',')[3])) : 0;
+            if (a >= 0.9) return true;
+          }
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
   function placePill() {
     if (!pillHost || !ui.fab || pillHost.style.display === 'none') return;
+    const cov = siteLayerOpen();
+    if (cov !== (pillHost.style.visibility === 'hidden')) pillHost.style.visibility = cov ? 'hidden' : '';
+    if (cov) return;
     try { placePill2(); } catch (e) { pillErr = String(e && e.message || e); try { fixedPill(); } catch (x) { /* ignore */ } }
   }
   function placePill2() {
@@ -3435,6 +3464,7 @@
     setInterval(scheduleTick, 3500);
     setInterval(placePill, 1200);
     window.addEventListener('resize', function () { placePill(); fitPanel(); });
+    document.addEventListener('click', function () { setTimeout(placePill, 120); setTimeout(placePill, 500); }, true);
     try { if (window.visualViewport) window.visualViewport.addEventListener('resize', fitPanel); } catch (e) { /* ignore */ }
     setTimeout(tick, 400);
     window.addEventListener('pagehide', flushSave);
