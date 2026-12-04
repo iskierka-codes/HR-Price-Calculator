@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.11.1
+// @version      1.11.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.11.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.11.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -135,7 +135,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -235,7 +235,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.11.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.11.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -353,7 +353,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.11.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.11.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1847,7 +1847,7 @@
   const MAN = function (bg, bd) { return '$P .row input.man,$P .row select.man{background:' + bg + ';border-color:' + bd + '}'; };
   /* rating gauge: colours per style through --g0 ... --g4 (poor ... very good), --gn needle, --gt text on the segments */
   const GAUGE_CSS = [
-    '.gz{margin:14px 14px 4px;--g0:#b9503f;--g1:#d98c5f;--g2:#d9c36a;--g3:#7fae8f;--g4:#3f8590;--gn:#1e3c3e;--gt:#fff}',
+    '.gz{margin:14px 0 4px;--g0:#b9503f;--g1:#d98c5f;--g2:#d9c36a;--g3:#7fae8f;--g4:#3f8590;--gn:#1e3c3e;--gt:#fff}',
     '.gzc{font-size:13px;margin:4px 0 2px;color:#5b6b6a}.gzc b{color:inherit}',
     '.gsvg{width:100%;max-width:300px;display:block;margin:0 auto}.gsvg .s0{fill:var(--g0)}.gsvg .s1{fill:var(--g1)}.gsvg .s2{fill:var(--g2)}.gsvg .s3{fill:var(--g3)}.gsvg .s4{fill:var(--g4)}.gsvg .nd{fill:var(--gn)}.gsvg .gt{fill:var(--gt);font-weight:700}',
     '.gzm{text-align:center;margin-top:-6px}.gzm b{display:block;font-size:22px;line-height:1.15}.gzm span{font-size:12px;opacity:.75}',
@@ -2221,7 +2221,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.11.1'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.11.2'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3228,8 +3228,8 @@
   function gaugeSection(rec) {
     const v = ratingView(rec); if (!v) return null;
     const box = el('div', { class: 'gz' }), e = v.e;
-    box.appendChild(el('div', { class: 'sec', text: 'Compared with similar horses' }));
-    box.appendChild(el('div', { class: 'gzc' }, [el('b', { text: v.text }), document.createTextNode((e ? ' · ' + e.n + (e.n === 1 ? ' horse' : ' horses') : ''))]));
+    box.appendChild(el('div', { class: 'sec', text: 'Compared with other ' + v.text + ' horses' }));
+    box.appendChild(el('div', { class: 'gzc' }, [document.createTextNode(e ? e.n + (e.n === 1 ? ' horse' : ' horses') + ' with these ratings' : v.text)]));
     if (v.pos !== null) {
       box.appendChild(gaugeSvg(v.pos));
       box.appendChild(el('div', { class: 'gzm' }, [el('b', { text: v.conf.toFixed(3) }), el('span', { text: v.word + ' for these ratings' })]));
@@ -3246,7 +3246,7 @@
   }
   function ratingBarCard(rec) {      // for the bar when prices are hidden: what the confo is worth for these ratings
     const v = ratingView(rec); if (!v) return null;
-    return { label: 'CONFO VS ' + v.text, value: v.pos !== null ? v.word : (v.e ? 'few data' : (v.state === 'loading' ? '...' : 'no data')) };
+    return { label: 'VS. OTHER ' + v.text, value: v.pos !== null ? v.word : (v.e ? 'few data' : (v.state === 'loading' ? '...' : 'no data')) };
   }
 
   let sendFlash = null;
@@ -3300,7 +3300,7 @@
     updateSend();
     if (ui.tabPrice) ui.tabPrice.textContent = hide ? 'Overview' : 'Price';
     if (ui.tabCalc) { ui.tabCalc.style.display = hide ? 'none' : ''; if (hide && tab === 'calc') showTab('price'); }
-    setFab(hide ? (rb ? 'Confo vs ' + rb.label.slice(9) + ': ' + rb.value : 'Prices hidden') : 'SB ' + r.sbShort, hide ? null : 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
+    setFab(hide ? (rb ? 'vs. other ' + rb.label.slice(10) + ': ' + rb.value : 'Prices hidden') : 'SB ' + r.sbShort, hide ? null : 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
       'Lvl Confo ' + (h.noConf ? '-' : cLv.toFixed(2)) + ' · GP ' + gLv.toFixed(2) + ' · BT ' + (h.noConf ? '-' : bLv.toFixed(2)), hiLv >= 9.995 ? 'top' : hiLv >= 9 ? 'high' : hiLv >= 8 ? 'mid' : '',
       { hide: hide, rb: rb, sb: r.sbShort, bo: r.boShort, confRaw: h.noConf ? '-' : Number(h.conf).toFixed(3), gpRaw: String(Math.round(Number(h.gp))), btRaw: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), confo: cLv.toFixed(2), gp: gLv.toFixed(2), hlC: !h.noConf && cLv >= thr, hlG: gLv >= thr, bt: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), hlB: !h.noConf && bLv >= thr, stud: studTxt, disc: bd.best ? { abbr: (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }).join('/'), name: bestNames, lvl: (bd.best.level + 1).toFixed(2), pct: bd.best.pct.toFixed(1) + '%', hl: dLv >= thr } : null });
     renderDiscView(); renderChartView();
