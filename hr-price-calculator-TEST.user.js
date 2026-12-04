@@ -3549,11 +3549,10 @@
     const seen = {};
     Array.prototype.slice.call(links).forEach(function (a) {
       const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id || seen[id] || Object.keys(seen).length >= 2) return; seen[id] = 1;
-      let card = a; while (card && card !== document.body && !card.querySelector('[class*="highestbid"]') && mkLeafPrices(card).length < 2) card = card.parentElement;
-      const t = mkData && mkData.t[id], c = t && mkData.c[t.h], lv = card && card !== document.body ? mkLeafPrices(card) : [];
-      L.push('--- trade ' + id + ' known=' + !!t + ' price=' + (c ? c.bo : '-') + ' card=' + (card && card !== document.body ? card.tagName + '.' + card.className : 'NOT FOUND') + ' leafPrices=' + lv.map(function (e) { return e.textContent.trim(); }).join(' ; '));
-      const base = (card && card !== document.body) ? card : a.parentElement && a.parentElement.parentElement;
-      if (base) L.push(base.outerHTML.replace(/\s+/g, ' ').replace(/ (style|src|srcset|data-[a-z-]+)="[^"]*"/g, '').slice(0, 2200));
+      const t = mkData && mkData.t[id], c = t && mkData.c[t.h], nodes = mkNodes(a), pe = nodes ? mkPriceEls(nodes) : {};
+      L.push('--- trade ' + id + ' known=' + !!t + ' price=' + (c ? c.bo : '-') + ' nodes=' + (nodes ? nodes.map(function (n) { return n.tagName + '.' + n.className; }).join(' + ') : 'NOT FOUND') + ' bid=' + (pe.be ? pe.be.textContent.trim() : '-') + ' auto=' + (pe.ae ? pe.ae.textContent.trim() : '-'));
+      const base = nodes ? nodes[nodes.length - 1] : (a.parentElement && a.parentElement.parentElement);
+      if (base) L.push(base.outerHTML.replace(/\s+/g, ' ').replace(/ (style|src|srcset|data-[a-z-]+)="[^"]*"/g, '').slice(0, 1800));
     });
     box = el('div', { id: 'hrpc-mk-dbg', style: 'padding:8px;background:#fff;border:1px solid #999;margin:6px 0' });
     const ta = el('textarea', { readonly: '', rows: '10', style: 'width:100%;font-size:11px;box-sizing:border-box' }); ta.value = L.join('\n');
@@ -3577,12 +3576,10 @@
     let n = 0, k = 0, r = 0; const seen = {};
     document.querySelectorAll('a[href*="/market/trade/"]').forEach(function (a) {
       const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id || seen[id]) return;
-      let card = a;
-      while (card && card !== document.body && !card.querySelector('[class*="highestbid"]') && mkLeafPrices(card).length < 2) card = card.parentElement;
-      if (!card || card === document.body) return;
       seen[id] = 1; n++;
       if (mkData.t[id] && mkData.c[mkData.t[id].h]) k++;
-      if (mkCard(card, id)) r++;
+      const nodes = mkNodes(a); if (!nodes) return;
+      if (mkCard(nodes, id)) r++;
     });
     mkStat = k + '/' + n + ' ' + r;
   }
@@ -3623,24 +3620,43 @@
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
     else { box.style.cssText = 'position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(92vw,420px);background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.3);z-index:2147482000;padding:6px'; document.body.appendChild(box); }
   }
-  function mkLeafPrices(card) {
+  const MK_LINK = 'a[href*="/market/trade/"]';
+  function mkQ(nodes, sel) { const out = []; nodes.forEach(function (n) { if (n.matches && n.matches(sel)) out.push(n); Array.prototype.forEach.call(n.querySelectorAll(sel), function (e) { out.push(e); }); }); return out; }
+  function mkLeafPrices(nodes) {
     const out = [], re = /^(\d[\d\s .,]*|N\/A)$/i, hit = function (e) { return re.test((e.textContent || '').trim()); };
-    Array.prototype.forEach.call(card.querySelectorAll('*'), function (e) {
+    mkQ(nodes, '*').forEach(function (e) {
       if (!mkVisible(e) || e.closest('a') || !hit(e)) return;
       for (let i = 0; i < e.children.length; i++) if (hit(e.children[i])) return;   // the innermost element that holds the number (icons next to it do not matter)
       out.push(e);
     });
     return out;
   }
+  function mkPriceEls(nodes) {
+    const vis = function (sel) { return mkQ(nodes, sel).filter(mkVisible)[0] || null; };
+    let be = vis('[class*="highestbid"]'), ae = vis('[class*="autobuy"]');
+    if (!be && !ae) { const lv = mkLeafPrices(nodes); be = lv[0] || null; ae = lv[1] || null; if (lv.length < 2) { be = null; ae = null; } }
+    return { be: be, ae: ae };
+  }
+  function mkIds(x) { const o = {}; mkQ([x], MK_LINK).forEach(function (l) { const m = /\/market\/trade\/(\d+)/.exec(l.getAttribute('href')); if (m) o[m[1]] = 1; }); return Object.keys(o).length; }
+  /* the parts of one card: the element that holds the link, and (if the price row is a separate block, as on the phone layout) the blocks that follow it */
+  function mkNodes(a) {
+    let x = a;
+    while (x && x !== document.body) {
+      if (mkIds(x) > 1) return null;
+      const nodes = [x]; let sib = x.nextElementSibling;
+      while (sib && !sib.matches(MK_LINK) && !sib.querySelector(MK_LINK)) { nodes.push(sib); sib = sib.nextElementSibling; }
+      const p = mkPriceEls(nodes); if (p.be || p.ae) return nodes;
+      x = x.parentElement;
+    }
+    return null;
+  }
   function mkCommon(a, b) { let x = a; while (x && !x.contains(b)) x = x.parentElement; return x; }
   function mkFlexRow(e) { const cs = getComputedStyle(e); return cs.display.indexOf('flex') >= 0 && cs.flexDirection.indexOf('column') < 0; }
-  function mkCard(card, id) {
+  function mkCard(nodes, id) {
     const t = mkData && mkData.t[id], c = t && mkData.c[t.h];
-    let old = card.querySelector('[data-hrpc-bar]');
+    const old = document.querySelector('[data-hrpc-bar][data-trade="' + id + '"]');
     if (!c) { if (old) old.remove(); return false; }
-    const vis = function (sel) { return Array.prototype.filter.call(card.querySelectorAll(sel), mkVisible)[0] || null; };
-    let be = vis('[class*="highestbid"]'), ae = vis('[class*="autobuy"]');
-    if (!be && !ae) { const lv = mkLeafPrices(card); be = lv[0] || null; ae = lv[1] || null; }
+    const pe = mkPriceEls(nodes), be = pe.be, ae = pe.ae;
     if (!be && !ae) return false;
     const bid = be ? mkNum(be.textContent) : null, auto = ae ? mkNum(ae.textContent) : null;
     const items = []; if (bid !== null) items.push({ k: 'Bid', v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
@@ -3648,10 +3664,11 @@
     if (old && old.dataset.sig === sig && old.isConnected) return true;
     if (old) old.remove();
     const nb = mkBarEl(items, c); if (!nb) return false;
-    nb.dataset.sig = sig; nb.style.flex = '0 0 100%'; nb.style.width = 'auto';
+    nb.dataset.sig = sig; nb.dataset.trade = id; nb.style.flex = '0 0 100%'; nb.style.width = 'auto';
+    const top = nodes.length > 1 ? nodes[0].parentElement : nodes[0];
     let row = be && ae ? mkCommon(be, ae) : (be || ae);
-    if (!row || row === card || !card.contains(row)) { card.appendChild(nb); return true; }
-    while (row.parentElement && row.parentElement !== card && mkFlexRow(row.parentElement)) row = row.parentElement;
+    if (!row || row === top || !top.contains(row)) { top.appendChild(nb); return true; }
+    while (row.parentElement && row.parentElement !== top && mkFlexRow(row.parentElement)) row = row.parentElement;
     row.parentNode.insertBefore(nb, row.nextSibling);
     return true;
   }
