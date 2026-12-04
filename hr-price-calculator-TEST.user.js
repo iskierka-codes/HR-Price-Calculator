@@ -3563,6 +3563,7 @@
   function mkClear() { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); const c = document.getElementById('hrpc-mk-chip'); if (c) c.remove(); }
   function mkTick() {
     const path = location.pathname, onMarket = /^\/market(\/|$)/.test(path), isTrade = /^\/market\/trade\/(\d+)/.test(path);
+    if (/^\/horses?\/\d+/.test(path)) { mkHorseLink(); return; }
     if (!onMarket) { if (document.getElementById('hrpc-mk-chip') || document.querySelector('[data-hrpc-bar]')) mkClear(); return; }
     if (isTrade) { const c0 = document.getElementById('hrpc-mk-chip'); if (c0) c0.remove(); } else mkChip();
     if (!uiPref.showMarket) { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); return; }
@@ -3583,6 +3584,20 @@
     });
     mkStat = k + '/' + n + ' ' + r;
   }
+  function mkDeep(root, sel, out) {
+    Array.prototype.forEach.call(root.querySelectorAll(sel), function (e) { out.push(e); });
+    Array.prototype.forEach.call(root.querySelectorAll('*'), function (e) { if (e.shadowRoot) mkDeep(e.shadowRoot, sel, out); });
+    return out;
+  }
+  /* a horse page that is for sale links to its trade: that alone tells which trade belongs to the horse */
+  let mkHorseSeen = '';
+  function mkHorseLink() {
+    const hid = horseId(); if (!hid || !/^\d+$/.test(hid)) return;
+    const l = mkDeep(document, 'a[href*="/market/trade/"]', [])[0], m = l && /\/market\/trade\/(\d+)/.exec(l.getAttribute('href'));
+    if (!m || mkHorseSeen === m[1] + '/' + hid) return;
+    mkHorseSeen = m[1] + '/' + hid;
+    mkUpdate(function (d) { const x = d.t[m[1]]; if (!x || x.h !== hid) d.t[m[1]] = { h: hid, e: (x && x.h === hid && x.e) || (Date.now() + 7 * MK_DAY), u: Date.now() }; });
+  }
   function mkTradeInfo() {
     const txt = document.body.innerText || '', num = function (re) { const m = re.exec(txt); return m ? mkNum(m[1]) : null; };
     const start = num(/Start offer[^\d]{0,12}(\d[\d\s .,]*)/i), buyout = num(/Buyout only[^\d]{0,12}(\d[\d\s .,]*)/i);
@@ -3598,7 +3613,8 @@
     return { txt: txt, start: start, buyout: buyout, high: high };
   }
   function mkTrade(id) {
-    const info = mkTradeInfo(), link = document.querySelector('a[href*="/horses/"]'), hm = link && /\/horses?\/(\d+)/.exec(link.getAttribute('href'));
+    const info = mkTradeInfo(), hl = Array.prototype.filter.call(document.querySelectorAll('a[href*="/horses/"]'), function (l) { return /\/horses?\/\d+/.test(l.getAttribute('href')); }),
+      link = hl.filter(function (l) { return /view horse/i.test(l.textContent); })[0] || hl[0], hm = link && /\/horses?\/(\d+)/.exec(link.getAttribute('href'));
     if (hm) {
       const e = mkExpiry(info.txt), known = mkData && mkData.t[id];
       if (!known || known.h !== hm[1] || (e && Math.abs((known.e || 0) - e) > 3 * 36e5)) mkUpdate(function (m) { m.t[id] = { h: hm[1], e: e || (Date.now() + 7 * MK_DAY), u: Date.now() }; });
@@ -3659,7 +3675,8 @@
     const pe = mkPriceEls(nodes), be = pe.be, ae = pe.ae;
     if (!be && !ae) return false;
     const bid = be ? mkNum(be.textContent) : null, auto = ae ? mkNum(ae.textContent) : null;
-    const items = []; if (bid !== null) items.push({ k: 'Bid', v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
+    const om = /(\d+)\s+offers?/i.exec(nodes.map(function (n) { return n.textContent; }).join(' ')), kind = om && Number(om[1]) === 0 ? 'SB' : 'Bid';   // no offers yet: the price is only the starting bid
+    const items = []; if (bid !== null) items.push({ k: kind, v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
     const sig = items.map(function (i) { return i.k + i.v; }).join('|') + '|' + c.bo + '|' + (c.bs || '');
     if (old && old.dataset.sig === sig && old.isConnected) return true;
     if (old) old.remove();
@@ -3697,6 +3714,7 @@
     setInterval(scheduleTick, 3500);
     setInterval(placePill, 1200);
     setInterval(function () { try { mkTick(); } catch (e) { /* ignore */ } }, 1500);
+    (function () { let tm = null; const soon = function () { clearTimeout(tm); tm = setTimeout(function () { try { mkTick(); } catch (e) { /* ignore */ } }, 500); }; try { new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* ignore */ } setTimeout(soon, 300); })();
     window.addEventListener('resize', function () { placePill(); fitPanel(); });
     document.addEventListener('click', function () { setTimeout(placePill, 120); setTimeout(placePill, 500); }, true);
     try { if (window.visualViewport) window.visualViewport.addEventListener('resize', fitPanel); } catch (e) { /* ignore */ }
