@@ -3482,7 +3482,7 @@
     const m = /(\d[\d.,\s]*)\s*([kKmM])?(?![A-Za-z])/.exec(String(t || ''));
     if (!m) return null;
     if (m[2]) { const v = parseFloat(m[1].replace(/[\s,]/g, '')); return isFinite(v) ? v * (/k/i.test(m[2]) ? 1e3 : 1e6) : null; }
-    const v = Number(m[1].replace(/[\s,.]/g, '')); return isFinite(v) && v > 0 ? v : null;
+    const v = Number(m[1].replace(/[\s,.]/g, '')); return isFinite(v) && v > 0 && v < 1e9 ? v : null;
   }
   function mkExpiry(txt) {
     const m = /expire in([^.]*?)from now/i.exec(txt); if (!m) return 0;
@@ -3623,9 +3623,9 @@
   const MK_LINK = 'a[href*="/market/trade/"]';
   function mkQ(nodes, sel) { const out = []; nodes.forEach(function (n) { if (n.matches && n.matches(sel)) out.push(n); Array.prototype.forEach.call(n.querySelectorAll(sel), function (e) { out.push(e); }); }); return out; }
   function mkLeafPrices(nodes) {
-    const out = [], re = /^(\d[\d\s .,]*|N\/A)$/i, hit = function (e) { return re.test((e.textContent || '').trim()); };
+    const out = [], re = /^(\d{1,3}(?:[\s\u00a0,]\d{3})+|N\/A)$/i, hit = function (e) { return re.test((e.textContent || '').trim()); };
     mkQ(nodes, '*').forEach(function (e) {
-      if (!mkVisible(e) || e.closest('a') || !hit(e)) return;
+      if (!mkVisible(e) || e.closest('a') || e.closest('[class*="tagline"]') || !hit(e)) return;
       for (let i = 0; i < e.children.length; i++) if (hit(e.children[i])) return;   // the innermost element that holds the number (icons next to it do not matter)
       out.push(e);
     });
