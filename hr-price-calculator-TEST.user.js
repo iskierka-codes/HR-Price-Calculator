@@ -3317,7 +3317,7 @@
     const r = P.calcMain(h, c.ctx, S);
     const m = r.horse;
     const bd = P.bestDiscipline(m.comp);
-    try { mkCalc(curId, r.sb, r.bo); } catch (e) { /* ignore */ }
+    try { mkCalc(curId, Math.min(S.cap, Math.max(S.roundStep, Math.round(r.bo / S.roundStep) * S.roundStep)), r.boShort); } catch (e) { /* ignore */ }
 
     ui.title.textContent = rec.auto.name || ('Horse ' + rec.id);
     const bestNames = bd.best ? (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return x.name; }).join(' / ') : '';
@@ -3471,12 +3471,12 @@
     } catch (e) { /* ignore */ }
   }
   let mkData = null, mkLoadAt = 0;
-  function mkCalc(hid, sb, bo) {
-    if (!hid || !isFinite(sb) || !isFinite(bo) || bo <= 0) return;
-    const key = Math.round(sb) + '/' + Math.round(bo);
+  function mkCalc(hid, bo, bs) {
+    if (!hid || !isFinite(bo) || bo <= 0) return;
+    const key = Math.round(bo) + '/' + bs;
     if (mkCalcSeen[hid] === key) return;
     mkCalcSeen[hid] = key;
-    mkUpdate(function (m) { m.c[hid] = { sb: Math.round(sb), bo: Math.round(bo), u: Date.now() }; });
+    mkUpdate(function (m) { m.c[hid] = { bo: Math.round(bo), bs: bs, u: Date.now() }; });
   }
   function mkNum(t) {
     const m = /(\d[\d.,\s]*)\s*([kKmM])?(?![A-Za-z])/.exec(String(t || ''));
@@ -3490,63 +3490,55 @@
     while ((q = re.exec(m[1]))) ms += Number(q[1]) * { day: MK_DAY, hour: 36e5, minute: 6e4, second: 1e3 }[q[2].toLowerCase()];
     return ms ? Date.now() + ms : 0;
   }
-  function mkBarEl(bid, auto, c) {
-    const base = auto !== null ? c.bo : c.sb;
-    if (!base) return null;
+  /* items: [{k:'SB'|'Bid'|'BO', v:number}], 100 % = the calculated (rounded) Buy Out of the horse */
+  function mkBarEl(items, c) {
+    const base = c.bo; if (!base || !items.length) return null;
+    items = items.map(function (i) { return { k: i.k, v: i.v, p: i.v / base }; });
     const pos = function (p) { return Math.max(0, Math.min(p, 1.5)) / 1.5 * 100; };
-    const hide = auto === null && bid === null;
-    if (hide) return null;
-    const box = el('div', { 'data-hrpc-bar': '1', style: 'position:relative;height:58px;margin:6px 10px 4px;font:12px/1.2 Roboto,Arial,sans-serif;color:#0f1c2b;clear:both' });
-    box.appendChild(el('div', { style: 'position:absolute;left:' + pos(1) + '%;top:0;transform:translateX(-50%);font-size:10px;color:#5b6872;white-space:nowrap', text: fmt(base) + ' = 100%' + (auto === null ? ' (start bid)' : '') }));
+    const box = el('div', { 'data-hrpc-bar': '1', style: 'position:relative;height:58px;margin:8px 10px 4px;font:12px/1.2 Roboto,Arial,sans-serif;color:#0f1c2b;clear:both;text-align:left' });
+    box.appendChild(el('div', { style: 'position:absolute;left:' + pos(1) + '%;top:0;transform:translateX(-50%);font-size:10px;color:#5b6872;white-space:nowrap', text: 'calculated BO ' + (c.bs || fmt(base)) + ' = 100%' }));
     const bar = el('div', { style: 'position:absolute;left:0;right:0;top:17px;height:8px;border-radius:4px;overflow:hidden;display:flex' });
     [40, 20, 20, 20].forEach(function (w, i) { bar.appendChild(el('div', { style: 'width:' + w + '%;background:' + MK_COL[i] })); });
     box.appendChild(bar);
     box.appendChild(el('div', { style: 'position:absolute;left:' + pos(1) + '%;top:13px;width:2px;height:16px;margin-left:-1px;background:#0f1c2b;opacity:.55' }));
-    const items = [];
-    if (bid !== null) items.push({ p: bid / base, col: '#0f1c2b', word: auto === null, k: 'bid' });
-    if (auto !== null) items.push({ p: auto / base, col: '#c46f10', word: true, k: 'bo' });
-    const close = items.length === 2 && Math.abs(pos(items[0].p) - pos(items[1].p)) < 18;
-    const clamp = function (x) { return Math.min(90, Math.max(10, x)); };
     items.forEach(function (it) {
-      const x = pos(it.p);
-      box.appendChild(el('div', { style: 'position:absolute;left:' + x + '%;top:17px;width:12px;height:12px;margin:-2px 0 0 -6px;border-radius:50%;background:' + it.col + ';border:2px solid #fff;box-sizing:content-box;transform:translate(-2px,-2px)' }));
+      box.appendChild(el('div', { style: 'position:absolute;left:' + pos(it.p) + '%;top:17px;width:12px;height:12px;margin:-2px 0 0 -6px;border-radius:50%;background:' + (it.k === 'BO' ? '#c46f10' : '#0f1c2b') + ';border:2px solid #fff;box-sizing:content-box;transform:translate(-2px,-2px)' }));
     });
     const lbl = function (it, extra) {
-      const z = mkZone(it.p);
-      return el('span', { style: 'font-weight:700;color:' + MK_TXT[z], text: (it.k === 'bid' ? 'Bid ' : 'Buy ') + Math.round(it.p * 100) + '%' + (it.p > 1.5 ? ' ›' : '') + (extra || '') });
+      return el('span', { style: 'font-weight:700;color:' + MK_TXT[mkZone(it.p)], text: it.k + ' ' + Math.round(it.p * 100) + '%' + (it.p > 1.5 ? ' ›' : '') + (extra || '') });
     };
-    if (close) {
+    const last = items[items.length - 1], wordOf = function (it) { return el('div', { style: 'font-size:10px;color:' + MK_TXT[mkZone(it.p)], text: MK_WORD[mkZone(it.p)] }); };
+    const clamp = function (x) { return Math.min(90, Math.max(10, x)); };
+    if (items.length === 2 && Math.abs(pos(items[0].p) - pos(items[1].p)) < 18) {
       const lab = el('div', { style: 'position:absolute;left:' + Math.min(82, Math.max(18, (pos(items[0].p) + pos(items[1].p)) / 2)) + '%;top:34px;transform:translateX(-50%);text-align:center;line-height:1.15;white-space:nowrap' });
-      lab.appendChild(lbl(items[0], '  ·  ')); lab.appendChild(lbl(items[1]));
-      lab.appendChild(el('div', { style: 'font-size:10px;color:' + MK_TXT[mkZone(items[1].p)], text: MK_WORD[mkZone(items[1].p)] }));
-      box.appendChild(lab);
+      lab.appendChild(lbl(items[0], '  ·  ')); lab.appendChild(lbl(items[1])); lab.appendChild(wordOf(last)); box.appendChild(lab);
     } else {
       items.forEach(function (it) {
-        const z = mkZone(it.p), over = it.p > 1.5;
-        const lab = el('div', { style: 'position:absolute;left:' + (over ? 100 : clamp(pos(it.p))) + '%;top:34px;transform:' + (over ? 'translateX(-100%)' : 'translateX(-50%)') + ';text-align:center;line-height:1.15;white-space:nowrap', title: (it.k === 'bid' ? 'current bid' : 'buy out') + ' compared with the calculated ' + (auto === null ? 'starting bid' : 'buy out') });
-        lab.appendChild(lbl(it));
-        if (it.word) lab.appendChild(el('div', { style: 'font-size:10px;color:' + MK_TXT[z], text: MK_WORD[z] }));
-        box.appendChild(lab);
+        const over = it.p > 1.5;
+        const lab = el('div', { style: 'position:absolute;left:' + (over ? 100 : clamp(pos(it.p))) + '%;top:34px;transform:' + (over ? 'translateX(-100%)' : 'translateX(-50%)') + ';text-align:center;line-height:1.15;white-space:nowrap' });
+        lab.appendChild(lbl(it)); if (it === last) lab.appendChild(wordOf(it)); box.appendChild(lab);
       });
     }
     return box;
   }
   function mkVisible(e) { return !!(e && e.getClientRects().length); }
+  let mkStat = '';
   function mkChip() {
     let chip = document.getElementById('hrpc-mk-chip');
+    const hd = Array.prototype.slice.call(document.querySelectorAll('h1,h2,h3,h4,h5')).filter(function (h) { return /market\s*overview/i.test(h.textContent) && h.textContent.length < 60; })[0];
     if (!chip) {
-      chip = document.createElement('div'); chip.id = 'hrpc-mk-chip'; chip.setAttribute('role', 'switch');
-      chip.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;background:#0f1c2b;color:#fff;font:11px Roboto,Arial,sans-serif;padding:5px 10px;border-radius:12px;cursor:pointer;opacity:.85;user-select:none';
-      chip.onclick = function () { uiPref = { hidePrices: uiPref.hidePrices, showMarket: !uiPref.showMarket }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } mkTick(); };
-      document.body.appendChild(chip);
+      chip = document.createElement('span'); chip.id = 'hrpc-mk-chip'; chip.setAttribute('role', 'switch');
+      chip.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); uiPref = { hidePrices: uiPref.hidePrices, showMarket: !uiPref.showMarket }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } mkTick(); };
     }
-    chip.textContent = 'Deal bar: ' + (uiPref.showMarket ? 'on' : 'off'); chip.setAttribute('aria-checked', uiPref.showMarket ? 'true' : 'false');
+    chip.style.cssText = hd ? 'float:right;margin:4px 0 0 10px;background:#0f1c2b;color:#fff;font:12px/1 Roboto,Arial,sans-serif;padding:6px 10px;border-radius:12px;cursor:pointer;user-select:none;white-space:nowrap' : 'position:fixed;right:8px;bottom:8px;z-index:2147483000;background:#0f1c2b;color:#fff;font:11px Roboto,Arial,sans-serif;padding:5px 10px;border-radius:12px;cursor:pointer;opacity:.85;user-select:none';
+    if (hd) { if (chip.parentNode !== hd) hd.insertBefore(chip, hd.firstChild); } else if (chip.parentNode !== document.body) document.body.appendChild(chip);
+    chip.textContent = 'Deal bar: ' + (uiPref.showMarket ? 'on' : 'off') + (uiPref.showMarket && mkStat ? ' (' + mkStat + ')' : ''); chip.setAttribute('aria-checked', uiPref.showMarket ? 'true' : 'false');
   }
   function mkClear() { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); const c = document.getElementById('hrpc-mk-chip'); if (c) c.remove(); }
   function mkTick() {
-    const path = location.pathname, onMarket = /^\/market(\/|$)/.test(path);
-    if (!onMarket) { if (document.getElementById('hrpc-mk-chip')) mkClear(); return; }
-    mkChip();
+    const path = location.pathname, onMarket = /^\/market(\/|$)/.test(path), isTrade = /^\/market\/trade\/(\d+)/.test(path);
+    if (!onMarket) { if (document.getElementById('hrpc-mk-chip') || document.querySelector('[data-hrpc-bar]')) mkClear(); return; }
+    if (isTrade) { const c0 = document.getElementById('hrpc-mk-chip'); if (c0) c0.remove(); } else mkChip();
     if (!uiPref.showMarket) { document.querySelectorAll('[data-hrpc-bar]').forEach(function (e) { e.remove(); }); return; }
     const now = Date.now();
     if (!mkData || now - mkLoadAt > 4000) {
@@ -3554,35 +3546,55 @@
       try { store.get([KEY_MKT], function (x) { mkData = (x && x[KEY_MKT] && x[KEY_MKT].t) ? x[KEY_MKT] : { t: {}, c: {} }; }); } catch (e) { /* ignore */ }
       if (!mkData) return;
     }
-    const tm = /^\/market\/trade\/(\d+)/.exec(path);
-    if (tm) { mkTrade(tm[1]); return; }
+    if (isTrade) { mkTrade(/^\/market\/trade\/(\d+)/.exec(path)[1]); return; }
+    let n = 0, k = 0; const seen = {};
     document.querySelectorAll('a[href*="/market/trade/"]').forEach(function (a) {
-      const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id) return;
+      const id = (/\/market\/trade\/(\d+)/.exec(a.getAttribute('href')) || [])[1]; if (!id || seen[id]) return;
       let card = a;
       while (card && card !== document.body && !card.querySelector('[class*="highestbid"]')) card = card.parentElement;
       if (!card || card === document.body) return;
+      seen[id] = 1; n++;
+      if (mkData.t[id] && mkData.c[mkData.t[id].h]) k++;
       mkCard(card, id);
     });
+    mkStat = k + '/' + n;
+  }
+  function mkTradeInfo() {
+    const txt = document.body.innerText || '', num = function (re) { const m = re.exec(txt); return m ? mkNum(m[1]) : null; };
+    const start = num(/Start offer[^\d]{0,12}(\d[\d\s .,]*)/i), buyout = num(/Buyout only[^\d]{0,12}(\d[\d\s .,]*)/i);
+    let high = null;
+    document.querySelectorAll('table').forEach(function (t) {
+      const hd = (t.querySelector('thead') || t.rows[0] || {}).textContent || '';
+      if (!/Player/i.test(hd) || !/Offer/i.test(hd)) return;
+      Array.prototype.forEach.call(t.rows, function (r) {
+        if (r.querySelector('th') || !r.cells[1]) return;
+        const v = mkNum(r.cells[1].textContent); if (v !== null && (high === null || v > high)) high = v;
+      });
+    });
+    return { txt: txt, start: start, buyout: buyout, high: high };
   }
   function mkTrade(id) {
-    const link = document.querySelector('a[href*="/horses/"]'), hm = link && /\/horses?\/(\d+)/.exec(link.getAttribute('href'));
-    const txt = document.body.innerText || '';
+    const info = mkTradeInfo(), link = document.querySelector('a[href*="/horses/"]'), hm = link && /\/horses?\/(\d+)/.exec(link.getAttribute('href'));
     if (hm) {
-      const e = mkExpiry(txt), known = mkData && mkData.t[id];
+      const e = mkExpiry(info.txt), known = mkData && mkData.t[id];
       if (!known || known.h !== hm[1] || (e && Math.abs((known.e || 0) - e) > 3 * 36e5)) mkUpdate(function (m) { m.t[id] = { h: hm[1], e: e || (Date.now() + 7 * MK_DAY), u: Date.now() }; });
     }
     const t = mkData && mkData.t[id], c = t && mkData.c[t.h];
     let box = document.getElementById('hrpc-mk-trade');
     if (!c) { if (box) box.remove(); return; }
-    const bidEl = document.querySelector('[class*="highestbid"]'), autoEl = document.querySelector('[class*="autobuy"]');
-    const bid = mkNum(bidEl ? bidEl.innerText : (/Highest bid[^\d\n]*([\d.,]+\s*[kKmM]?)/i.exec(txt) || [])[1]);
-    const auto = mkNum(autoEl ? autoEl.innerText : (/Auto-?\s?buy[^\d\n]*([\d.,]+\s*[kKmM]?)/i.exec(txt) || [])[1]);
-    const sig = [bid, auto, c.sb, c.bo].join('|');
-    if (box && box.dataset.sig === sig) return;
+    const items = [];
+    if (info.high !== null) items.push({ k: 'Bid', v: info.high }); else if (info.start !== null) items.push({ k: 'SB', v: info.start });
+    if (info.buyout !== null) items.push({ k: 'BO', v: info.buyout });
+    const sig = items.map(function (i) { return i.k + i.v; }).join('|') + '|' + c.bo;
+    if (box && box.isConnected && box.dataset.sig === sig) return;
     if (box) box.remove();
-    const bar = mkBarEl(bid, auto, c); if (!bar) return;
-    box = el('div', { id: 'hrpc-mk-trade', style: 'position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(92vw,420px);background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.3);z-index:2147482000;padding:6px 6px 2px' });
-    box.dataset.sig = sig; bar.style.margin = '6px 14px 6px'; box.appendChild(bar); document.body.appendChild(box);
+    const bar = mkBarEl(items, c); if (!bar) return;
+    let anchor = null;
+    Array.prototype.forEach.call(document.querySelectorAll('div,p,span'), function (e) { if (/will expire in/i.test(e.textContent) && e.textContent.length < 120) anchor = e; });
+    if (anchor) { const al = anchor.closest('[class*="alert"]'); if (al) anchor = al; }
+    box = el('div', { id: 'hrpc-mk-trade', 'data-hrpc-bar': '1' }); box.dataset.sig = sig; box.appendChild(bar);
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    else { box.style.cssText = 'position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(92vw,420px);background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.3);z-index:2147482000;padding:6px'; document.body.appendChild(box); }
   }
   function mkCard(card, id) {
     const t = mkData && mkData.t[id], c = t && mkData.c[t.h];
@@ -3593,10 +3605,11 @@
       const bidEl = row.querySelector('[class*="highestbid"]'), autoEl = row.querySelector('[class*="autobuy"]');
       if (!bidEl && !autoEl) return;
       const bid = bidEl ? mkNum(bidEl.innerText || bidEl.textContent) : null, auto = autoEl ? mkNum(autoEl.innerText || autoEl.textContent) : null;
-      const vis = mkVisible(row), sig = [bid, auto, c.sb, c.bo].join('|');
+      const items = []; if (bid !== null) items.push({ k: 'Bid', v: bid }); if (auto !== null) items.push({ k: 'BO', v: auto });
+      const vis = mkVisible(row), sig = items.map(function (i) { return i.k + i.v; }).join('|') + '|' + c.bo;
       if (bar && bar.dataset.sig === sig) { bar.style.display = vis ? '' : 'none'; return; }
       if (bar) bar.remove();
-      const nb = mkBarEl(bid, auto, c); if (!nb) return;
+      const nb = mkBarEl(items, c); if (!nb) return;
       nb.dataset.sig = sig; nb.style.display = vis ? '' : 'none';
       row.parentNode.insertBefore(nb, row.nextSibling);
     });
