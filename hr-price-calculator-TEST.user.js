@@ -1755,10 +1755,11 @@
   /* ---------- UI ---------- */
   /* ---------- design styles (selectable in the footer) ---------- */
   const SERIF = "Georgia,'Times New Roman',serif", SANS = "Roboto,'Segoe UI',Arial,sans-serif", DISPLAY = "'Arial Black','Helvetica Neue',Arial,sans-serif";
-  const KNIT = "Rockwell,'Roboto Slab',Cambria,Georgia,serif", ROUND = "'Arial Rounded MT Bold','Varela Round',Nunito,'Trebuchet MS',Roboto,sans-serif";
+  const KNIT = "Rockwell,'Roboto Slab',Cambria,Georgia,serif", ROUND = KNIT;
   const STITCH = function (c) { return 'repeating-linear-gradient(90deg,' + c + ' 0 6px,#f3ead8 6px 9px,#2a2f4a 9px 15px,#f3ead8 15px 18px)'; };
   const CANDY = 'repeating-linear-gradient(-45deg,#d2403a 0 5px,#fff 5px 10px)';
   const PIPE = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%277%27%3E%3Cpath d=%27M-8 3.5 Q-4 0 0 3.5 T8 3.5 T16 3.5 T24 3.5%27 fill=%27none%27 stroke=%27%23fff7ea%27 stroke-width=%271.8%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") repeat-x left bottom/16px 7px';
+  const PIPEMASK = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%277%27%3E%3Cpath d=%27M0 4.7 Q4 1.2 8 4.7 T16 4.7 V0 H0Z%27 fill=%27%23000%27/%3E%3C/svg%3E") bottom/16px 7px repeat-x';
   const TIERS = ['top', 'high', 'mid', 'base'];
   const waveBg = function (hex) { return 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%276%27%3E%3Cpath d=%27M-6 3 Q-3 0 0 3 T6 3 T12 3 T18 3%27 fill=%27none%27 stroke=%27%23' + hex + '%27 stroke-width=%271.3%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") repeat-x left bottom/12px 6px'; };
   const WAVE = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2770%27 height=%277%27%3E%3Cpath d=%27M0 4 Q9 0 18 4 T36 4 T54 4 T72 4%27 fill=%27none%27 stroke=%27%23d2a96a%27 stroke-width=%272%27/%3E%3C/svg%3E")';
@@ -1985,8 +1986,7 @@
       '$P .lvc{display:flex;gap:8px;padding:10px 14px 2px}$P .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 0;background:#f3ead8;border:1.5px dashed #2a2f4a;border-radius:6px}$P .lc em{font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a45}$P .lc b{font-size:17px;font-weight:700;color:#2a2f4a}$P .lc u{text-decoration:none;font-size:10px;font-weight:700;color:#2f5f8a}$P .lc.hl{background:#2a2f4a}$P .lc.hl em,$P .lc.hl u{color:#e6c9a8}$P .lc.hl b{color:#f8f1e2}',
       '$F,$F *{font-family:' + KNIT + '}$F{color:#2a2f4a}$F.hbar{border:0;border-bottom:2px solid #2a2f4a}',
       TIERS.map(function (t, i) { const c = ['#b3262e', '#d4883a', '#2f5f8a', '#8aa7b5'][i]; return '$F[data-tier="' + t + '"]{background:' + STITCH(c) + ' top/100% 5px no-repeat,#f3ead8!important;--kc:' + c + '}'; }).join(''),
-      '$F .hb>div,$F .hb .mid{padding-top:13px}$F .hb .lt,$F .hb .rt{background:none}$F .hb b{color:#9a4a45;opacity:1;letter-spacing:.14em}$F .hb .cd span{color:#2a2f4a;font-weight:700}$F .hb .sm span{color:#2a2f4a;opacity:1;font-weight:600}',
-      '$F .hb .cd{position:relative}$F .hb .cd:before{content:"";position:absolute;left:50%;top:-7px;width:5px;height:5px;margin-left:-2.5px;background:var(--kc,#b3262e);transform:rotate(45deg)}',
+      '$F .hb>div,$F .hb .mid{padding-top:11px}$F .hb .lt,$F .hb .rt{background:none}$F .hb b{color:#9a4a45;opacity:1;letter-spacing:.14em}$F .hb .cd span{color:#2a2f4a;font-weight:700}$F .hb .sm span{color:#2a2f4a;opacity:1;font-weight:600}',
       '$F .hb .sm.hl span{background:none;border-radius:0;padding:0;margin:0;font-weight:700;border-bottom:2px dashed currentColor}', tierInk(['#b3262e', '#b8691f', '#2f5f8a', '#5b7f91'])
     ]),
     /* 10 Gingerbread: rounded system font, piping, peppermint bullets, candy-stripe seams */
@@ -2001,7 +2001,7 @@
       '$P .ft{background:#f6e2c3;border-top:4px solid transparent;border-image:' + CANDY + ' 4;color:#a6764d}$P .ft a{color:#d2403a}$P .stsel{border:2px solid #e8cfa8;background:#fffaf0;font-family:inherit}',
       '$P .lvc{display:flex;gap:8px;padding:10px 14px 2px}$P .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 0;border-radius:10px;background:#f6e2c3;border:2px dotted #fff;box-shadow:0 0 0 1px #f6e2c3}$P .lc em{font-style:normal;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#a6764d}$P .lc b{font-size:17px;font-weight:800;color:#5a371f}$P .lc u{text-decoration:none;font-size:10px;font-weight:800;color:#d2403a}$P .lc.hl{background:#d2403a;box-shadow:0 0 0 1px #d2403a}$P .lc.hl em,$P .lc.hl u,$P .lc.hl b{color:#fff7ea}',
       '$F,$F *{font-family:' + ROUND + '}$F{color:#fff7ea}$F.hbar{border:0}',
-      TIERS.map(function (t) { return '$F[data-tier="' + t + '"]{background:' + PIPE + ',#8a5a3b!important}'; }).join(''),
+      TIERS.map(function (t) { return '$F[data-tier="' + t + '"]{background:' + PIPE + ',#8a5a3b!important}'; }).join('') + '$F{-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 7px) no-repeat,' + PIPEMASK + ';mask:linear-gradient(#000 0 0) top/100% calc(100% - 7px) no-repeat,' + PIPEMASK + '}',
       '$F .hb>div,$F .hb .mid{padding-top:9px;padding-bottom:10px}$F .hb .lt,$F .hb .rt{background:none}$F .hb b{color:#f4d9b0;opacity:1}$F .hb .cd span{color:#fff;font-weight:700}$F .hb .sm span{color:#fff7ea;opacity:1;font-weight:600}',
       '$F .hb .sm.hl span{background:none;border-radius:0;padding:0;margin:0;font-weight:800}', tierInk(['#ff8a7f', '#ffb457', '#ffe27a', '#a9e5c0'])
     ])
