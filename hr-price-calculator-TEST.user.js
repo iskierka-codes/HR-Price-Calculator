@@ -215,31 +215,43 @@
   const statState = function () { const raw = gget(STKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } v = v || {}; v.sent = v.sent || {}; return v; };
   const statSave = function (s) { gset(STKEY, JSON.stringify(s)); };
   const statShare = function () { const s = statState(); if (typeof s.share === 'boolean') return s.share; return reportState().mode !== 'off'; };      // on by default; "Never send" of the record book is respected
-  const sq = {}; let sTimer = null, sLast = 0;
+  const SENT_MAX = 5000, BATCH = 40, GAP = 8000;      // remembered horses, horses per request, pause between two requests
+  let sTimer = null;
+  const statPlan = function (ms) { if (!sTimer) sTimer = setTimeout(statFlush, ms); };
   function statFlush() {
     sTimer = null;
-    if (!SCRIPT_URL || !statShare()) { Object.keys(sq).forEach(function (k) { delete sq[k]; }); return; }
-    const wait = 60000 - (Date.now() - sLast); if (wait > 0) { sTimer = setTimeout(statFlush, wait + 100); return; }
-    const byBreed = {}; Object.keys(sq).forEach(function (id) { (byBreed[sq[id].breed] = byBreed[sq[id].breed] || []).push(sq[id]); });
-    const breeds = Object.keys(byBreed); if (!breeds.length) return;
-    sLast = Date.now();
-    const breed = breeds[0], its = byBreed[breed].slice(0, 25), enc = encodeURIComponent;
+    const s = statState(); s.q = s.q || {};
+    if (!SCRIPT_URL || !statShare()) { if (Object.keys(s.q).length) { s.q = {}; statSave(s); } return; }
+    const ids = Object.keys(s.q); if (!ids.length) return;
+    const wait = Math.max(GAP - (Date.now() - (s.last || 0)), s.fail ? 5 * 60000 - (Date.now() - s.fail) : 0);
+    if (wait > 0) { statPlan(wait + 100); return; }
+    const breed = s.q[ids[0]][0], its = ids.filter(function (id) { return s.q[id][0] === breed; }).slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][1], c: s.q[id][2] }; });
+    s.last = Date.now(); statSave(s);
+    const enc = encodeURIComponent;
     const body = ['kind=stat', 'breed=' + enc(breed), 'version=' + enc('Public 1.11.0-test'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
-    const ok = function () { const s = statState(); its.forEach(function (x) { s.sent[x.id] = Math.max(s.sent[x.id] || 0, x.c); delete sq[x.id]; }); statSave(s); if (Object.keys(sq).length) sTimer = setTimeout(statFlush, 61000); };
-    const fail = function () { sTimer = setTimeout(statFlush, 5 * 60000); };
+    const ok = function () {
+      const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
+      its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][2] <= x.c) delete t.q[x.id]; });
+      const ks = Object.keys(t.sent); if (ks.length > SENT_MAX) ks.sort(function (a, b) { return t.sent[a][1] - t.sent[b][1]; }).slice(0, ks.length - SENT_MAX).forEach(function (k) { delete t.sent[k]; });
+      statSave(t); if (Object.keys(t.q).length) statPlan(GAP + 500);
+    };
+    const fail = function () { const t = statState(); t.fail = Date.now(); statSave(t); statPlan(5 * 60000 + 100); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
       else fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body }).then(ok).catch(fail);
     } catch (e) { fail(); }
   }
-  window.__hrpcStat = function (breed, id, code, confo) {      // a horse page was read: queue it if it is new, or its all-time confo rose since the last report
-    if (!SCRIPT_URL || !statShare() || !/^[0-9]{4,10}$/.test(String(id)) || !/^[0-9a-c]{7}$/.test(String(code)) || !(confo > 0)) return;
+  window.__hrpcStat = function (breed, id, code, confo) {      // a horse page was read: queue it if it is new, or its all-time confo rose since the last report. The queue is kept in the storage, so it survives page changes.
+    if (!SCRIPT_URL || !statShare() || !/^[0-9]{4,10}$/.test(String(id)) || !/^[0-9a-c]{7}$/.test(String(code)) || !(confo > 0) || confo > 100) return;
     confo = Math.round(confo * 1000) / 1000;
-    const old = statState().sent[id]; if (old !== undefined && confo <= old + 1e-9) return;
-    if (sq[id] && sq[id].c >= confo) return;
-    sq[id] = { breed: breed, id: String(id), code: String(code), c: confo };
-    if (!sTimer) sTimer = setTimeout(statFlush, 6000);
+    const s = statState(); s.q = s.q || {};
+    const old = s.sent[id]; if (old && confo <= old[0] + 1e-9) return;
+    if (s.q[id] && s.q[id][2] >= confo) return;
+    if (Object.keys(s.q).length >= 2000) return;      // never grow without a limit
+    s.q[id] = [String(breed).slice(0, 60), String(code), confo]; statSave(s);
+    statPlan(2500);
   };
+  if (SCRIPT_URL) { try { if (Object.keys(statState().q || {}).length) statPlan(3000); } catch (e) { /* ignore */ } }
   let stMem = null; const fetching = {};
   const statsAll = function () { if (stMem) return stMem; const raw = gget(STSKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } return (stMem = v || {}); };
   function cleanStats(j) {      // whitelist: only codes of seven characters and plausible numbers
@@ -911,18 +923,18 @@
     m = t.match(/[♀♂]/); if (m) out.sex = m[0] === '♂' ? 'Stallion' : 'Mare';
     m = t.match(/^\s*(.{1,60}?)\s*[♀♂]/m); if (m) out.name = m[1].trim();
     // the page prints the sex as a word in front of the breed line: "Mare Appaloosa Horse, 4 years 4 months"
-    m = t.match(/\b(Mare|Stallion|Gelding|Filly|Colt)\s+[A-Za-z][A-Za-z' .\-]{1,40},\s*\d+\s*(?:years?|months?|weeks?|days?)/);
+    m = t.match(/\b(Mare|Stallion|Gelding|Filly|Colt)\s+[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F' .\-]{1,40},\s*\d+\s*(?:years?|months?|weeks?|days?)/);
     if (m) { out.sex = (m[1] === 'Stallion' || m[1] === 'Colt') ? 'Stallion' : 'Mare'; out.sexWord = m[1]; }
 
     // breed: the line under the name, "Appaloosa Horse, 3 years 1 month" (a sex word in front is removed)
-    m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,\s*\d+\s*(?:years?|months?|weeks?|days?)/m);
+    m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z\u00C0-\u024F' .\-]{1,40}?)\s*,\s*\d+\s*(?:years?|months?|weeks?|days?)/m);
     if (m) out.breed = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim();
     if (!out.breed) {   // desktop layout: the pills are separate lines "Stallion" / "5 years 2 months" / "Quarter Horse" / "Owner: ..."
-      m = t.match(/^[ \t]*(Mare|Stallion|Gelding|Filly|Colt)[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)[^\n]*\r?\n\s*([A-Z][A-Za-z' .\-]{1,40}?)[ \t]*(?:\r?\n|$)/m);
+      m = t.match(/^[ \t]*(Mare|Stallion|Gelding|Filly|Colt)[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)[^\n]*\r?\n\s*([A-Z][A-Za-z\u00C0-\u024F' .\-]{1,40}?)[ \t]*(?:\r?\n|$)/m);
       if (m && !/^(Owner|Breeder)\b/i.test(m[2])) { out.breed = m[2].trim(); if (!out.sexWord) { out.sexWord = m[1]; out.sex = (m[1] === 'Stallion' || m[1] === 'Colt') ? 'Stallion' : 'Mare'; } }
     }
     if (!out.breed) {   // layouts where the comma is missing or the breed and the age are separate lines: "Quarter Horse" / "4 years 8 months"
-      m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z' .\-]{1,40}?)\s*,?[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)\b/m);
+      m = t.match(/^[ \t]*((?:(?:Mare|Stallion|Gelding|Filly|Colt)\s+)?[A-Z][A-Za-z\u00C0-\u024F' .\-]{1,40}?)\s*,?[ \t]*\r?\n\s*\d+\s*(?:years?|months?|weeks?|days?)\b/m);
       if (m) { const nb = m[1].replace(/^(?:Mare|Stallion|Gelding|Filly|Colt)\s+/, '').trim(); if (!/^(?:Mare|Stallion|Gelding|Filly|Colt)$/i.test(nb)) out.breed = nb; }
     }
 
@@ -2146,7 +2158,8 @@
       (ui.helpWrap = el('div', { class: 'hlp', style: 'display:none' })),
       el('div', { class: 'ft' }, [
         el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-          document.createTextNode(' · v1.11.0 test · '), (ui.ftBreed = document.createElement('span'))]),
+          document.createTextNode(' · v1.11.0 test · '), (ui.ftBreed = document.createElement('span'), null),
+          (ui.ftPrice = el('a', { class: 'ftp', text: 'Prices: shown', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } }))]),
         (ui.stSel = el('select', { class: 'stsel', title: 'Design', onchange: function () { applyTheme(ui.stSel.value, true); } },
           THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))
       ])
@@ -2356,6 +2369,7 @@
       mem.push({ id: e.id, rec: r, inp: inputsOf(r), color: CCOL[(mem.length - 1) % CCOL.length], pin: e.pin, name: r.auto.name || r.id });
     });
     const sh = mem.slice(0, 6);
+    if (!uiPref.hidePrices) { const gz0 = gaugeSection(rec); if (gz0) w.appendChild(gz0); }      // first item of the Compare tab while prices are shown
     /* list of horses with pin switch */
     const lst = el('div', { class: 'cl' });
     sh.forEach(function (m) {
@@ -3165,7 +3179,7 @@
     else if (v.prelim) note += ' Preliminary: fewer than 10 horses so far.';
     box.appendChild(el('div', { class: 'gzn', text: note }));
     if (window.__hrpcStatNotice && window.__hrpcStatNotice()) box.appendChild(el('div', { class: 'gzn' }, [document.createTextNode('New: this tool now sends anonymous rating statistics (breed, ratings, all-time confo, horse ID) so that everyone gets this comparison. You can switch it off in Settings (Records).'),
-      el('button', { text: 'Got it', onclick: function () { window.__hrpcStatNoticeDone(); renderResult(); } })]));
+      el('button', { text: 'Got it', onclick: function () { window.__hrpcStatNoticeDone(); renderResult(); renderChartView(); } })]));
     return box;
   }
   function ratingBarCard(rec) {      // for the bar when prices are hidden: what the confo is worth for these ratings
@@ -3178,7 +3192,7 @@
     if (ui.panel) { ui.panel.classList.toggle('unk', !breedInfo.known); if (!breedInfo.known && tab !== 'price' && tab !== 'help' && tab !== 'book') showTab('price'); }
     if (!breedInfo.known) {   // breed without its own settings: no numbers at all, only the offer to set it up
       ui.title.textContent = rec.auto.name || ('Horse ' + rec.id);
-      ui.result.textContent = ''; ui.warn.textContent = ''; ui.ftBreed.textContent = breedInfo.breed || 'breed not found';
+      ui.result.textContent = ''; ui.warn.textContent = ''; ui.ftBreed.textContent = breedInfo.breed || 'breed not found'; if (ui.ftPrice) ui.ftPrice.textContent = 'Prices: ' + (uiPref.hidePrices ? 'hidden' : 'shown');
       ui.result.appendChild(el('div', { class: 'warn' }, [document.createTextNode(breedInfo.detected ? 'This breed (' + breedInfo.breed + ') has not been saved yet, so there are no values for it and nothing can be calculated. Set up the breed once, and prices will appear here. ' : 'The breed could not be found on this page, so nothing can be calculated. Choose the breed in the field "Breed" below (the list shows the breeds you have saved). '), (breedInfo.detected ? el('a', { text: 'Set up this breed and its settings', style: 'text-decoration:underline;cursor:pointer;font-weight:700', onclick: function () { openSettings('game'); } }) : document.createTextNode(''))]));
       setFab('', null, '', '', '');
       return;
@@ -3199,6 +3213,7 @@
     }
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
     const hide = !!uiPref.hidePrices, rb = hide ? ratingBarCard(rec) : null;
+    if (ui.ftPrice) ui.ftPrice.textContent = 'Prices: ' + (hide ? 'hidden' : 'shown');
     if (ui.tabPrice) ui.tabPrice.textContent = hide ? 'Overview' : 'Price';
     if (ui.tabCalc) { ui.tabCalc.style.display = hide ? 'none' : ''; if (hide && tab === 'calc') showTab('price'); }
     setFab(hide ? (rb ? 'Confo vs ' + rb.label.slice(9) + ': ' + rb.value : 'Prices hidden') : 'SB ' + r.sbShort, hide ? null : 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
@@ -3234,7 +3249,7 @@
       lcard('GP', String(Math.round(Number(h.gp))), gLv.toFixed(2), gLv >= thr),
       lcard('BT', h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), bLv.toFixed(2), !h.noConf && bLv >= thr)
     ]));
-    const gz = gaugeSection(rec); if (gz) ui.result.appendChild(gz);
+    const gz = hide ? gaugeSection(rec) : null; if (gz) ui.result.appendChild(gz);      // prices on: the comparison is the first item of the Compare tab
     const cmp = hide ? null : compositionEl(r); if (cmp) ui.result.appendChild(cmp);
 
     ui.warn.textContent = '';
@@ -3324,7 +3339,7 @@
       if (r[KEY_CMP] && Array.isArray(r[KEY_CMP].list)) cmp = { base: r[KEY_CMP].base || null, list: r[KEY_CMP].list.filter(function (e) { return e && e.id; }).slice(0, 8) };
     } catch (e) { console.warn('HR Price Calculator: storage not available', e); }
     try { buildUI(); } catch (e) { console.error('HR Price Calculator: UI failed', e); return; }
-    window.__hrpcStatChanged = function () { try { renderResult(); } catch (e) { /* ignore */ } };
+    window.__hrpcStatChanged = function () { try { renderResult(); renderChartView(); } catch (e) { /* ignore */ } };
     try {
       chrome.storage.onChanged.addListener(function (ch, area) {
         if (area === 'local' && ch[KEY_UI]) { uiPref = { hidePrices: !!(ch[KEY_UI].newValue && ch[KEY_UI].newValue.hidePrices) }; fitKey = ''; renderAll(); }
