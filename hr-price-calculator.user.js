@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.12.2
+// @version      1.12.3
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.12.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.12.3' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -91,6 +91,7 @@
     return out;
   }
   function sharedCheck(cb) {
+    fixCheck(true);
     ratingsCheck(true);      // the rating table has its own file and loads together with the records
     const st = sharedState(); const done = function (msg, data) { const s = sharedState(); s.status = msg; if (data) { s.data = data; s.fetched = Date.now(); } sharedSave(s); if (data) notifySettings(); if (cb) cb(); };
     if (!st.on) { done('Off.'); return; }
@@ -112,12 +113,40 @@
     set: function (url, on) { const s = sharedState(); s.url = SHARED_URL; s.on = !!on; if (!on) { s.data = null; s.status = 'Off.'; } sharedSave(s); if (!on) notifySettings(); },
     check: sharedCheck
   };
-  window.__hrpcShared = function (S, breed) {     // called whenever the settings of a breed are loaded: higher record wins
+  /* ---- corrections: corrections.json (kept by hand, never rewritten by the collector) replaces a wrong record value, but only where the saved value is exactly the wrong one ---- */
+  const FIXKEY = 'hrpc_fix', FIX_URL = 'https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/corrections.json';
+  let fixBusy = false;
+  const fixState = function () { const raw = gget(FIXKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } return v && Array.isArray(v.list) ? v : { t: 0, list: [] }; };
+  function cleanFix(j) {
+    if (!j || !Array.isArray(j.fixes)) return null;
+    const ok = /^(topConf|topGP|topBT|disc:[A-Za-z ]{2,40})$/;
+    return j.fixes.slice(0, 200).filter(function (f) { return f && typeof f.breed === 'string' && f.breed.length <= 60 && typeof f.key === 'string' && ok.test(f.key) && okNum(f.from, 0, 1000) && okNum(f.to, 0, 1000) && f.to < f.from; }).map(function (f) { return { breed: f.breed, key: f.key, from: f.from, to: f.to }; });
+  }
+  function fixCheck(force) {      // at most every six hours; a failed try waits five minutes
+    const st = fixState(); if (fixBusy || (!force && st.t && Date.now() - st.t < 6 * 3600 * 1000)) return;
+    fixBusy = true;
+    const done = function (list) { fixBusy = false; const n = fixState(); gset(FIXKEY, JSON.stringify(list ? { t: Date.now(), list: list } : { t: Date.now() - 6 * 3600 * 1000 + 5 * 60000, list: n.list })); };
+    const handle = function (status, text) { if (status === 404) { done([]); return; } if (status < 200 || status >= 300 || String(text).length > 200000) { done(null); return; } let j = null; try { j = JSON.parse(text); } catch (e) { j = null; } done(cleanFix(j)); };
+    const url = FIX_URL + '?t=' + Date.now();
+    try {
+      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'GET', url: url, timeout: 15000, onload: function (r) { handle(r.status, r.responseText); }, onerror: function () { done(null); }, ontimeout: function () { done(null); } });
+      else fetch(url).then(function (r) { return r.text().then(function (t) { handle(r.status, t); }); }).catch(function () { done(null); });
+    } catch (e) { done(null); }
+  }
+  function applyFix(S, breed) {
+    fixState().list.forEach(function (f) {
+      if (f.breed !== breed) return;
+      if (f.key.indexOf('disc:') === 0) { (S.disciplines || []).forEach(function (d) { if (d.name === f.key.slice(5) && Math.abs(Number(d.top) - f.from) < 1e-9) d.top = f.to; }); }
+      else if (Math.abs(Number(S[f.key]) - f.from) < 1e-9) S[f.key] = f.to;
+    });
+  }
+  window.__hrpcShared = function (S, breed) { try { sharedHigher(S, breed); } catch (e) { /* ignore */ } try { applyFix(S, breed); } catch (e) { /* ignore */ } };     // called whenever the settings of a breed are loaded: higher record wins, then the corrections
+  function sharedHigher(S, breed) {
     const st = sharedState(); if (!st.on || !st.data || !st.data.breeds) return;
     const b = st.data.breeds[breed]; if (!b) return;
     ['topConf', 'topGP', 'topBT'].forEach(function (k) { if (typeof b[k] === 'number' && b[k] > (Number(S[k]) || 0)) S[k] = b[k]; });
     if (Array.isArray(b.disciplines) && Array.isArray(S.disciplines)) S.disciplines = S.disciplines.map(function (d) { const x = b.disciplines.find(function (y) { return y.name === d.name; }); return x && x.top > d.top ? { name: d.name, top: x.top } : d; });
-  };
+  }
   window.__hrpcSharedBreeds = function () { const st = sharedState(); if (!(st.on && st.data)) return []; const s = {}; Object.keys(st.data.breeds || {}).forEach(function (n) { s[n] = 1; }); Object.keys(st.data.book || {}).forEach(function (n) { s[n] = 1; }); return Object.keys(s); };
   window.__hrpcSharedBook = function () { const st = sharedState(); return (st.on && st.data && st.data.book) ? { stamp: st.fetched || 0, book: st.data.book, epoch: st.data.bookEpoch || 0 } : null; };
   window.__hrpcSharedInfo = function () {
@@ -126,7 +155,7 @@
     let n = 0; const b = st.data.book || {}; Object.keys(b).forEach(function (br) { ['Mare', 'Stallion'].forEach(function (sx) { Object.keys((b[br] || {})[sx] || {}).forEach(function (k) { n += b[br][sx][k].length; }); }); });
     return 'Shared record file loaded ' + new Date(st.fetched || 0).toLocaleString() + (st.data.updated ? ' (file dated ' + st.data.updated + ')' : '') + ': ' + n + ' record book entries.';
   };
-  setTimeout(function () { try { ratingsCheck(false); } catch (e) { /* ignore */ } const st = sharedState(); if (st.on && (!st.data || Date.now() - (st.fetched || 0) > 6 * 3600 * 1000)) sharedCheck(); }, 2500);
+  setTimeout(function () { try { fixCheck(false); } catch (e) { /* ignore */ } try { ratingsCheck(false); } catch (e) { /* ignore */ } const st = sharedState(); if (st.on && (!st.data || Date.now() - (st.fetched || 0) > 6 * 3600 * 1000)) sharedCheck(); }, 2500);
   /* ---- optional: report new records to the creator (Google Form). Only values read from the horse page that are above the shared record file; never manual entries. ---- */
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTo-KnpfQgmSCJdedzpH7NaYp7tW8q1zOM-LLq7ACjp4x1DSJIvetpN1ayWx6rmBORCA/exec';      // Google Apps Script web app that collects the reports (empty = reporting is off)
   const RKEY = 'hrpc_report';
@@ -135,7 +164,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.12.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.12.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -235,7 +264,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.12.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.12.3'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -353,7 +382,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.12.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.12.3 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2221,7 +2250,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.12.2'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.12.3'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])

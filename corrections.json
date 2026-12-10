@@ -1,0 +1,7 @@
+{
+  "fixes": [
+    { "breed": "Appaloosa Horse", "key": "disc:Eventing", "from": 69.53, "to": 68.7 },
+    { "breed": "Appaloosa Horse", "key": "disc:Western Reining", "from": 72.5, "to": 72.44 },
+    { "breed": "Appaloosa Horse", "key": "disc:Show Jumping", "from": 69.7, "to": 68.63 }
+  ]
+}
