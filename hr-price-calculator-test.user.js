@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.18
+// @version      1.13.19
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2251,7 +2251,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.18 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.19 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3664,11 +3664,15 @@
       if (now - h.t > 9000 || !isHorse) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
       else if (!h.done && (h.from === '' || location.pathname !== h.from)) {
         const mx = document.documentElement.scrollHeight - window.innerHeight;
-        const barReady = (pillMode === 'below picture' && pillHost && pillHost.isConnected && pillHost.style.position === 'static') || !barHeightSaved() || now - h.t > 2500;      // the bar first (it pushes the page down by its height), then the old height
-        if (!barReady) { /* wait */ }
-        else if (mx >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
-        else if (mx !== h.lastMx) { h.lastMx = mx; h.stable = now; }
-        else if (now - h.stable > 1300 && now - h.t > 1500) { window.scrollTo(0, Math.max(0, mx)); h.done = 3; h.at = now; }      // the page stays short: as far down as it goes
+        const barReady = (pillMode === 'below picture' && pillHost && pillHost.isConnected && pillHost.style.position === 'static') || !barHeightSaved() || now - h.t > 2500;      // the bar first (it pushes the page down by its height)
+        if (mx !== h.lastMx) { h.lastMx = mx; h.stable = now; }
+        if (barReady && now - h.stable > 800 && now - h.t > 1200) {      // the page has stopped growing: jump once, not while the game still shows its grey placeholders
+          if (now - (h.lt || 0) > 250) { h.lt = now; try { h.loading = /\bLoading\b/.test(deepText(document)); } catch (e) { h.loading = false; } }
+          if (!h.loading || now - h.t > 6500) {
+            if (mx >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
+            else { window.scrollTo(0, Math.max(0, mx)); h.done = 3; h.at = now; }      // the page is shorter: as far down as it goes
+          }
+        }
       }
       else if (h.done === 3 && now - h.at > 450) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
       else if (h.done === 1) {      // the game is still filling the page: wait until its height stays the same, then one last correction (instead of reacting to every step)
