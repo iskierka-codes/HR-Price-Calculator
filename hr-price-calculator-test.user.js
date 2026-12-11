@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.14.0
+// @version      1.14.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1323,7 +1323,7 @@
 
   /* horses compared in the tab "Compare": {base: id of the horse page the list belongs to, list: [{id, pin}]}; not pinned entries leave with the next horse */
   let cmp = { base: null, list: [] }, cmpTimer = null;
-  const cmpPick = { open: false, q: '' }, rvSort = { on: false };
+  const cmpPick = { open: false, q: '' };
   function saveCmp() { clearTimeout(cmpTimer); cmpTimer = setTimeout(function () { try { store.set({ [KEY_CMP]: cmp }); } catch (e) { /* ignore */ } }, 300); }
   function cmpSync(id) { if (cmp.base !== id) { cmp.list = cmp.list.filter(function (e) { return e.pin; }); cmp.base = id; saveCmp(); } }
   function cmpFind(id) { for (let i = 0; i < cmp.list.length; i++) if (cmp.list[i].id === id) return cmp.list[i]; return null; }
@@ -1883,7 +1883,7 @@
     '.gsvg{width:100%;max-width:300px;display:block;margin:0 auto}.gsvg .s0{fill:var(--g0)}.gsvg .s1{fill:var(--g1)}.gsvg .s2{fill:var(--g2)}.gsvg .s3{fill:var(--g3)}.gsvg .s4{fill:var(--g4)}.gsvg .nd{fill:var(--gn)}.gsvg .gt{fill:var(--gt);font-weight:700}',
     '.gzm{text-align:center;margin-top:-6px}.gzm b{display:block;font-size:22px;line-height:1.15}.gzm span{font-size:12px;opacity:.75}',
     '.gzs{display:flex;justify-content:space-around;margin:10px 0 2px;text-align:center}.gzs em{display:block;font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.65}.gzs b{font-size:15px}',
-    '.rv{margin:6px 0 2px}.rv .rr{margin:7px 0}.rv .rh{display:flex;align-items:baseline;gap:6px;font-size:12.5px}.rv .rh .sw{flex:none}.rv .rh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rv .rh em{font-style:normal;font-size:11px;opacity:.7;white-space:nowrap}.rv .rb{display:flex;align-items:center;gap:8px;margin-top:3px}.rv .rt{flex:1;height:9px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}.rv .rt i{display:block;height:100%;border-radius:99px}.rv .rp{min-width:42px;text-align:right;font-size:12.5px;font-weight:700}.rv .rp.na{font-size:11px;font-weight:400;opacity:.7;min-width:0}.rv .rs{font-size:11px;padding:2px 9px;margin-left:8px}',
+    '.rv{margin:6px 0 2px}.rv .rr{margin:7px 0}.rv .rh{display:flex;align-items:baseline;gap:6px;font-size:12.5px}.rv .rh .sw{flex:none}.rv .rh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rv .rh em{font-style:normal;font-size:11px;opacity:.7;white-space:nowrap}.rv .rb{display:flex;align-items:center;gap:8px;margin-top:3px}.rv .rt{flex:1;height:9px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}.rv .rt i{display:block;height:100%;border-radius:99px}.rv .rp{min-width:42px;text-align:right;font-size:12.5px;font-weight:700}.rv .rp.na{font-size:11px;font-weight:400;opacity:.7;min-width:0}',
     '.gzn{font-size:11.5px;opacity:.7;margin:8px 0 2px;line-height:1.4}.gzn button{margin-left:6px;font-size:11px;padding:2px 8px}',
     TH('boho', ['$P .gz{--g0:#c98068;--g1:#d9a27a;--g2:#dcc684;--g3:#9db89f;--g4:#6f9f95;--gn:#26403f}']),
     TH('pop', ['$P .gz{--g0:#e8634a;--g1:#f2a541;--g2:#f1dd9f;--g3:#7bbf8e;--g4:#4aa3b8;--gn:#1e3c3e}$P .gsvg .gt{fill:#1e3c3e}']),
@@ -2254,7 +2254,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.14.0 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.14.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2464,6 +2464,24 @@
       mem.push({ id: e.id, rec: r, inp: inputsOf(r), color: CCOL[(mem.length - 1) % CCOL.length], pin: e.pin, name: r.auto.name || r.id });
     });
     const sh = mem.slice(0, 6);
+    /* score for the ratings: where each compared horse stands among the horses with exactly its own twelve ratings (0 to 100 %), so horses with different ratings can be compared */
+    if (sh.length > 1) {
+      const rows = sh.map(function (m, i) { return { m: m, i: i, v: ratingView(m.rec) }; });
+      rows.sort(function (x, y) { const a = x.v && x.v.pos !== null ? x.v.pos : -1, b = y.v && y.v.pos !== null ? y.v.pos : -1; return b - a || x.i - y.i; });
+      w.appendChild(el('div', { class: 'sec', text: 'Score for the ratings' }));
+      const box = el('div', { class: 'rv' });
+      rows.forEach(function (q) {
+        const v = q.v, m = q.m, pct = v && v.pos !== null ? Math.round(v.pos / 5 * 100) : null;
+        let right;
+        if (pct !== null) right = [el('div', { class: 'rt' }, [el('i', { style: 'width:' + pct + '%;background:' + m.color })]), el('span', { class: 'rp', text: pct + ' %' })];
+        else right = [el('div', { class: 'rt' }), el('span', { class: 'rp na', text: !v ? 'no ratings read' : (v.e && v.e.n < 5 ? 'too few horses' : (v.state === 'loading' ? 'loading ...' : 'no data')) })];
+        box.appendChild(el('div', { class: 'rr', title: v && v.e ? v.e.n + ' horses with these ratings' + (v.prelim ? ' (preliminary: fewer than 10)' : '') : '' }, [
+          el('div', { class: 'rh' }, [el('span', { class: 'sw', style: 'background:' + m.color }), el('b', { text: m.name }), el('em', { text: v ? v.text + ' \u00b7 ' + v.conf.toFixed(3) + (v.prelim && pct !== null ? ' \u00b7 preliminary' : '') : '' })]),
+          el('div', { class: 'rb' }, right)]));
+      });
+      w.appendChild(box);
+      w.appendChild(el('div', { class: 'note', text: '100 % = best among all horses reported with exactly these ratings, 0 % = weakest (all-time highest confo, approximate). Sorted from high to low.' }));
+    }
     if (!uiPref.hidePrices) { const gz0 = gaugeSection(rec); if (gz0) w.appendChild(gz0); }      // first item of the Compare tab while prices are shown
     /* list of horses with pin switch */
     const lst = el('div', { class: 'cl' });
@@ -2518,26 +2536,6 @@
       const g = function (h) { return h && isNum(h.disc[i]) ? Number(h.disc[i]) : null; };
       w.appendChild(chartRow(ABBR[dd.name] || dd.name.slice(0, 2).toUpperCase(), dd.top, line(dd.top, g), 2));
     });
-    /* score for the ratings: where each compared horse stands among the horses with exactly its own twelve ratings (0 to 100 %), so horses with different ratings can be compared */
-    if (sh.length > 1) {
-      const rows = sh.map(function (m, i) { return { m: m, i: i, v: ratingView(m.rec) }; });
-      if (rvSort.on) rows.sort(function (x, y) { const a = x.v && x.v.pos !== null ? x.v.pos : -1, b = y.v && y.v.pos !== null ? y.v.pos : -1; return b - a || x.i - y.i; });
-      const sec = el('div', { class: 'sec' }, [document.createTextNode('Score for the ratings'),
-        el('button', { class: 'rs', text: rvSort.on ? 'Sorted by %' : 'Sort by %', title: 'Put the best horse first', onclick: function () { rvSort.on = !rvSort.on; renderChartView(); } })]);
-      w.appendChild(sec);
-      const box = el('div', { class: 'rv' });
-      rows.forEach(function (q) {
-        const v = q.v, m = q.m, pct = v && v.pos !== null ? Math.round(v.pos / 5 * 100) : null;
-        let right;
-        if (pct !== null) right = [el('div', { class: 'rt' }, [el('i', { style: 'width:' + pct + '%;background:' + m.color })]), el('span', { class: 'rp', text: pct + ' %' })];
-        else right = [el('div', { class: 'rt' }), el('span', { class: 'rp na', text: !v ? 'no ratings read' : (v.e && v.e.n < 5 ? 'too few horses' : (v.state === 'loading' ? 'loading ...' : 'no data')) })];
-        box.appendChild(el('div', { class: 'rr', title: v && v.e ? v.e.n + ' horses with these ratings' + (v.prelim ? ' (preliminary: fewer than 10)' : '') : '' }, [
-          el('div', { class: 'rh' }, [el('span', { class: 'sw', style: 'background:' + m.color }), el('b', { text: m.name }), el('em', { text: v ? v.text + ' \u00b7 ' + v.conf.toFixed(3) + (v.prelim && pct !== null ? ' \u00b7 preliminary' : '') : '' })]),
-          el('div', { class: 'rb' }, right)]));
-      });
-      w.appendChild(box);
-      w.appendChild(el('div', { class: 'note', text: '100 % = best among all horses reported with exactly these ratings, 0 % = weakest (all-time highest confo, approximate). Compare horses with different ratings here.' }));
-    }
     /* prices of the compared horses */
     if (sh.length > 1 && !uiPref.hidePrices) {
       w.appendChild(el('div', { class: 'sec', text: 'Prices' }));
