@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.17
+// @version      1.13.18
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2251,7 +2251,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.17 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.18 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3550,7 +3550,7 @@
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
     try {      // the page was reloaded after a swipe: back to the same height
       const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
-      if (j && Date.now() - j.t < 15000 && j.y > 20 && horsePage()) swHold = { y: j.y, from: '', t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0 };
+      if (j && Date.now() - j.t < 15000 && j.y > 20 && horsePage()) swHold = { y: j.y, from: '', t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0, lastH: -1, sa: 0 };
     } catch (e) { /* ignore */ }
 
     const blocked = function (ev) {
@@ -3591,7 +3591,7 @@
         if (st && Date.now() - st.t < 600000 && st.y > y0 && y0 >= mx0 - 3) y0 = st.y;
         sessionStorage.setItem('hrpc_swt', JSON.stringify({ y: y0, t: Date.now() }));
       } catch (e) { /* ignore */ }
-      swHold = y0 > 20 ? { y: y0, from: location.pathname, t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0 } : null;      // keep the height on the next horse
+      swHold = y0 > 20 ? { y: y0, from: location.pathname, t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0, lastH: -1, sa: 0 } : null;      // keep the height on the next horse
       try { if (y0 > 20) sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: y0, t: Date.now() })); else sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ }      // the page may be reloaded: the height survives that
       el.click();      // the same tap as on the game's own arrow: the page changes the horse itself
       if (href && /\/horses?\/\d+/i.test(href)) setTimeout(function () {      // fallback: if nothing happened, open the horse page directly (the page is reloaded then, at the same height)
@@ -3664,12 +3664,21 @@
       if (now - h.t > 9000 || !isHorse) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
       else if (!h.done && (h.from === '' || location.pathname !== h.from)) {
         const mx = document.documentElement.scrollHeight - window.innerHeight;
-        if (mx >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
+        const barReady = (pillMode === 'below picture' && pillHost && pillHost.isConnected && pillHost.style.position === 'static') || !barHeightSaved() || now - h.t > 2500;      // the bar first (it pushes the page down by its height), then the old height
+        if (!barReady) { /* wait */ }
+        else if (mx >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
         else if (mx !== h.lastMx) { h.lastMx = mx; h.stable = now; }
         else if (now - h.stable > 1300 && now - h.t > 1500) { window.scrollTo(0, Math.max(0, mx)); h.done = 3; h.at = now; }      // the page stays short: as far down as it goes
       }
       else if (h.done === 3 && now - h.at > 450) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
-      else if (h.done && h.done !== 3 && now - h.at > 450) { if (Math.abs(window.scrollY - h.y) > 40 && h.done < 2) { window.scrollTo(0, h.y); h.done = 2; h.at = now; } else { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } } }
+      else if (h.done === 1) {      // the game is still filling the page: wait until its height stays the same, then one last correction (instead of reacting to every step)
+        const hh = document.documentElement.scrollHeight;
+        if (hh !== h.lastH) { h.lastH = hh; h.sa = now; }
+        if (now - h.sa > 700 || now - h.at > 6000) {
+          if (Math.abs(window.scrollY - h.y) > 4 && document.documentElement.scrollHeight - window.innerHeight >= h.y - 2) window.scrollTo(0, h.y);
+          swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ }
+        }
+      }
     }
   }
   function watchLoop() { requestAnimationFrame(function () { try { watchStep(); } catch (e) { /* ignore */ } watchLoop(); }); }
