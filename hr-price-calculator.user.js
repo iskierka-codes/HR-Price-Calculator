@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.0
+// @version      1.13.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.13.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.13.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -164,7 +164,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.13.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.13.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -264,7 +264,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.13.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.13.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -382,7 +382,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.13.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.13.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1237,7 +1237,7 @@
   const P = HRPricing, X = HRParser;
   if (!P || !X) return;
 
-  const KEY_SETTINGS = 'hrpc_settings', KEY_HORSES = 'hrpc_horses', KEY_BOOK = 'hrpc_book', KEY_CMP = 'hrpc_cmp', KEY_THEME = 'hrpc_theme', KEY_UI = 'hrpc_ui';
+  const KEY_SETTINGS = 'hrpc_settings', KEY_HORSES = 'hrpc_horses', KEY_BOOK = 'hrpc_book', KEY_CMP = 'hrpc_cmp', KEY_THEME = 'hrpc_theme', KEY_UI = 'hrpc_ui', KEY_CLEAN = 'hrpc_clean';
   let theme = 'classic';
   const store = chrome.storage.local;
   let S = P.mergeSettings(null);
@@ -1762,6 +1762,7 @@
       const id = horseId();
       let rec = horses[id], isNew = false;
       if (!rec) { rec = horses[id] = newRecord(id); isNew = true; }
+      if (cleanMap[id] && !rec.manual.cleanLines) rec.manual.cleanLines = true;
 
       const before = JSON.stringify(rec.auto);
       mergeAuto(rec, p);
@@ -2254,7 +2255,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.0'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.1'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2549,6 +2550,15 @@
   function setVisible(v) { if (!v) releasePad(); if (host) host.style.display = v ? 'block' : 'none'; if (pillHost) { pillHost.style.display = v ? 'block' : 'none'; if (v) placePill(); } }
 
   function saveRec(rec) { rec.updated = Date.now(); scheduleSave(); }
+  /* the 'clean lines' check mark is kept apart from the horse records: only the 80 most recent horses are kept, a check mark of an older horse would be lost */
+  let cleanMap = {};
+  function setClean(id, on) {
+    if (!id) return;
+    if (on) cleanMap[id] = Date.now(); else delete cleanMap[id];
+    const ids = Object.keys(cleanMap);
+    if (ids.length > 3000) ids.sort(function (a, b) { return cleanMap[a] - cleanMap[b]; }).slice(0, ids.length - 3000).forEach(function (k) { delete cleanMap[k]; });
+    try { store.set({ [KEY_CLEAN]: cleanMap }); } catch (e) { /* ignore */ }
+  }
 
   /* a numeric/select field row */
   function numField(rec, key, label, step, autoVal, hint, bag) {
@@ -2605,7 +2615,7 @@
 
     (function () {
       const cb = el('input', { type: 'checkbox' }); cb.checked = !!rec.manual.cleanLines;
-      cb.addEventListener('change', function () { if (cb.checked) rec.manual.cleanLines = true; else delete rec.manual.cleanLines; saveRec(rec); renderResult(); });
+      cb.addEventListener('change', function () { if (cb.checked) rec.manual.cleanLines = true; else delete rec.manual.cleanLines; setClean(rec.id, cb.checked); saveRec(rec); renderResult(); });
       f.appendChild(el('label', { class: 'chk' }, [cb, document.createTextNode(' Clean lines (price × ' + S.cleanLinesFactor + ')')]));
       f.appendChild(el('div', { class: 'hint', text: 'Clean lines: no very popular lines in the pedigree.' }));
     })();
@@ -2689,7 +2699,7 @@
     }
     f = ui.form;
     ['top', 'page', 'disc', 'col'].forEach(function (k) { f.appendChild(fr[k]); });
-    f.appendChild(el('button', { text: 'Clear my overrides for this horse', onclick: function () { rec.manual = {}; rec.opts = {}; saveRec(rec); renderForm(); renderResult(); } }));
+    f.appendChild(el('button', { text: 'Clear my overrides for this horse', onclick: function () { rec.manual = {}; rec.opts = {}; setClean(rec.id, false); saveRec(rec); renderForm(); renderResult(); } }));
   }
 
   /* ---- pill position: top right inside the horse picture, level with the status pills ("Stud or semen", "For sale" ...).
@@ -3675,9 +3685,11 @@
   /* ---------- start ---------- */
   async function init() {
     try {
-      const r = await new Promise(function (res) { try { store.get([KEY_SETTINGS, KEY_HORSES, KEY_BOOK, KEY_CMP, KEY_THEME, KEY_UI], function (x) { res(x || {}); }); } catch (e) { res({}); } });
+      const r = await new Promise(function (res) { try { store.get([KEY_SETTINGS, KEY_HORSES, KEY_BOOK, KEY_CMP, KEY_THEME, KEY_UI, KEY_CLEAN], function (x) { res(x || {}); }); } catch (e) { res({}); } });
       rawStore = r[KEY_SETTINGS] || null; curBreed = '\u0000'; applyBreed('');
       horses = r[KEY_HORSES] || {};
+      if (r[KEY_CLEAN] && typeof r[KEY_CLEAN] === 'object') cleanMap = r[KEY_CLEAN];
+      Object.keys(horses).forEach(function (k) { if (horses[k] && horses[k].manual && horses[k].manual.cleanLines && !cleanMap[k]) cleanMap[k] = horses[k].updated || Date.now(); });
       if (r[KEY_BOOK] && r[KEY_BOOK].breeds) book = r[KEY_BOOK];
       if (typeof r[KEY_THEME] === 'string') theme = r[KEY_THEME];
       if (r[KEY_UI] && typeof r[KEY_UI] === 'object') uiPref = uiP(r[KEY_UI]);
