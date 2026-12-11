@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.19
+// @version      1.13.20
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -13,6 +13,8 @@
 // @connect      raw.githubusercontent.com
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
+// @updateURL    https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/hr-price-calculator.user.js
+// @downloadURL  https://raw.githubusercontent.com/iskierka-codes/HR-Price-Calculator/refs/heads/main/hr-price-calculator.user.js
 // ==/UserScript==
 
 (function () {
@@ -44,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.11.0-test' }; } }
+    runtime: { getManifest: function () { return { version: '1.13.20' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -162,7 +164,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.11.0-test'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.13.20'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -262,7 +264,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.11.0-test'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.13.20'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -380,7 +382,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.11.0-test started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.13.20 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1895,7 +1897,7 @@
   const THEME_CSS = [
     '.lvc{display:none}',
     '#panel:not([class*=th-]) .lvc{display:flex;gap:8px;padding:10px 14px 2px}#panel:not([class*=th-]) .lc{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 0;border-radius:8px;background:#f2efe6}#panel:not([class*=th-]) .lc em{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6a7775}#panel:not([class*=th-]) .lc b{font-size:17px;font-weight:700;color:#1e3c3e}#panel:not([class*=th-]) .lc u{text-decoration:none;font-size:10px;font-weight:600;color:#3e8683}#panel:not([class*=th-]) .lc.hl{background:#1e3c3e}#panel:not([class*=th-]) .lc.hl em,#panel:not([class*=th-]) .lc.hl u{color:#bfdcdb}#panel:not([class*=th-]) .lc.hl b{color:#fff}',
-    '.ft{display:flex;flex-direction:column;gap:6px}.ft1,.ft2{display:flex;align-items:center;gap:8px}.ftl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ft{display:flex;flex-direction:column;gap:6px}.ft1,.ft2{display:flex;align-items:center;gap:8px}.ft1 .tg{white-space:nowrap;gap:5px}.ft1 .ftt{min-width:0}.ft1 .stsel{max-width:92px;min-width:0}@media(max-width:380px){.ft1{gap:6px}.ft1 .trk{width:26px}}.ftl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.tg{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}.trk{width:30px;height:17px;border-radius:99px;background:rgba(120,135,135,.5);position:relative;flex:none;transition:background .15s}.trk i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}.tg.on .trk{background:#3e8683}.tg.on .trk i{left:15px}.ftt{margin-left:auto;display:inline-flex;align-items:center;gap:6px}.smk{font-size:9px!important;font-variant:small-caps;letter-spacing:.05em;opacity:.65!important}.hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fts{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.stsel{flex:none;font-size:11px;padding:2px 4px;margin:0;border:1px solid #b9c7c6;border-radius:5px;background:#fff;color:#1e3c3e;max-width:128px}',
     /* 1 Boho paper */
@@ -2245,15 +2247,14 @@
       el('div', { class: 'ft' }, [
         el('div', { class: 'ft1' }, [
           (ui.ftPrice = el('span', { class: 'tg on', role: 'switch', title: 'Show or hide the calculated prices', onclick: function () { uiPref = { hidePrices: !uiPref.hidePrices, swipe: uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } fitKey = ''; renderAll(); renderChartView(); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Show prices' })])),
+          (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           el('span', { class: 'ftt' }, [el('span', { text: 'Theme' }),
             (ui.stSel = el('select', { class: 'stsel', title: 'Theme', onchange: function () { applyTheme(ui.stSel.value, true); } },
               THEMES.map(function (t) { return el('option', { value: t[0], text: t[1] }); })))])
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.19 test'), (ui.ftBreed = document.createElement('span'), null)]),
-          el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
-          (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
+            document.createTextNode(' · v1.13.20'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3520,21 +3521,6 @@
     });
     return out;
   }
-  function swToast(t) {
-    let d = document.getElementById('hrpc-sw-toast');
-    if (!d) { d = document.createElement('div'); d.id = 'hrpc-sw-toast'; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(20,30,30,.88);color:#fff;font:13px Roboto,Arial,sans-serif;padding:7px 14px;border-radius:14px;z-index:2147483000;pointer-events:none;transition:opacity .3s'; document.body.appendChild(d); }
-    d.textContent = t; d.style.opacity = '1'; clearTimeout(d._t); d._t = setTimeout(function () { d.style.opacity = '0'; }, 1300);
-  }
-  function swReport() {      // shows what the script sees around the arrows, to copy and send
-    let box = document.getElementById('hrpc-sw-report'); if (box) { box.remove(); return; }
-    const sw = window.__hrpcSw || {}, a = swArrows(true), L = ['touch events seen: start=' + sw.start + ' move=' + sw.move + ' end=' + sw.end + ' cancel=' + sw.cancel + ' | last: ' + sw.last, 'swipe on=' + !!uiPref.swipe + ' | url ' + location.pathname, 'arrows found: prev=' + !!a.prev + ' next=' + !!a.next + ' | small buttons/links in the top part: ' + a.list.length];
-    a.list.slice(0, 8).forEach(function (x, i) { L.push('--- ' + (i + 1) + ' ' + x.info); L.push(x.e.outerHTML.replace(/\s+/g, ' ').replace(/ (style|data-[a-z-]+)="[^"]*"/g, '').slice(0, 400)); });
-    box = document.createElement('div'); box.id = 'hrpc-sw-report'; box.style.cssText = 'position:fixed;left:8px;right:8px;top:70px;z-index:2147483001;background:#fff;border:1px solid #888;padding:8px;border-radius:8px';
-    const ta = document.createElement('textarea'); ta.readOnly = true; ta.rows = 12; ta.style.cssText = 'width:100%;font-size:11px;box-sizing:border-box'; ta.value = L.join('\n');
-    const b1 = document.createElement('button'); b1.textContent = 'Copy'; b1.onclick = function () { try { ta.select(); document.execCommand('copy'); } catch (e) { /* ignore */ } };
-    const b2 = document.createElement('button'); b2.textContent = 'Close'; b2.style.marginLeft = '8px'; b2.onclick = function () { box.remove(); };
-    box.appendChild(ta); box.appendChild(b1); box.appendChild(b2); document.body.appendChild(box);
-  }
   function swStyle() {      // while swipe is on: the browser must not use horizontal swipes for back/forward itself
     try {
       const on = !!uiPref.swipe && /\/horses?\/\d+/i.test(location.pathname); let st = document.getElementById('hrpc-sw-style');
@@ -3545,7 +3531,6 @@
   function swInit() {
     swStyle();
     let t0 = null;
-    setTimeout(function () { try { if (/\/horses?\/\d+/i.test(location.pathname)) swToast(uiPref.swipe ? 'Swipe ready' : 'Swipe off'); } catch (e) { /* ignore */ } }, 1200);
     try { window.addEventListener('pageshow', function () { t0 = null; }); } catch (e) { /* ignore */ }
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
     try {      // the page was reloaded after a swipe: back to the same height
@@ -3557,7 +3542,7 @@
       const path = ev.composedPath ? ev.composedPath() : [];
       for (let i = 0; i < path.length; i++) {
         const n = path[i]; if (!n || n.nodeType !== 1 || n === document.body || n === document.documentElement) continue;
-        if (n.id === 'hrpc-host' || n.id === 'hrpc-pill' || n.id === 'hrpc-sw-report') return 'panel';
+        if (n.id === 'hrpc-host' || n.id === 'hrpc-pill') return 'panel';
         if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return 'input';
         if (n.scrollWidth > n.clientWidth + 40) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return 'scroll area ' + n.tagName.toLowerCase() + '.' + String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className).split(' ')[0]; }
       }
@@ -3568,8 +3553,8 @@
     let lx = 0, ly = 0;
     const onStart = function (ev) {
       cnt.start++; t0 = null; swHold = null; if (!uiPref.swipe) { note('swipe is off'); return; } if (!horsePage()) { note('not a horse page'); return; } if (ev.touches.length !== 1) { note('more than one finger'); return; }
-      const bl = blocked(ev); if (bl) { note('blocked: ' + bl); swToast('Swipe blocked: ' + bl); return; }
-      const t = ev.touches[0]; if (t.clientX < 8 || t.clientX > window.innerWidth - 8) { note('screen edge'); swToast('Swipe blocked: screen edge'); return; }
+      const bl = blocked(ev); if (bl) { note('blocked: ' + bl); return; }
+      const t = ev.touches[0]; if (t.clientX < 8 || t.clientX > window.innerWidth - 8) { note('screen edge'); return; }
       lx = t.clientX; ly = t.clientY; t0 = { x: t.clientX, y: t.clientY, t: Date.now() }; note('started');
     };
     const onMove = function (ev) {
@@ -3580,10 +3565,10 @@
       const s = t0; t0 = null; if (!s) return;
       let ex = lx, ey = ly; if (!canceled && ev.changedTouches && ev.changedTouches.length) { ex = ev.changedTouches[0].clientX; ey = ev.changedTouches[0].clientY; }
       const dx = ex - s.x, dy = ey - s.y;
-      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { note('rejected dx=' + Math.round(dx) + ' dy=' + Math.round(dy) + ' ms=' + (Date.now() - s.t) + (canceled ? ' (cancel)' : '')); if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) swToast(Math.abs(dx) < 90 ? 'Swipe too short' : Math.abs(dy) > 45 ? 'Swipe too steep' : 'Swipe too slow'); return; }
+      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { note('rejected dx=' + Math.round(dx) + ' dy=' + Math.round(dy) + ' ms=' + (Date.now() - s.t) + (canceled ? ' (cancel)' : '')); return; }
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
-      if (!el) { note('arrow missing'); swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
-      note('go ' + (dx < 0 ? 'next' : 'previous')); swToast(dx < 0 ? 'Next horse' : 'Previous horse');
+      if (!el) { note('arrow missing'); return; }
+      note('go ' + (dx < 0 ? 'next' : 'previous'));
       const href = el.getAttribute('href'), u0 = location.href;
       let y0 = Math.round(window.scrollY);
       try {      // on a short page (a foal at the foal pastures) the old height cannot be reached: it stays the target for the next horse
