@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.7
+// @version      1.13.8
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.7 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.8 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3528,7 +3528,13 @@
     try {      // after a swipe the next horse opens at the same height
       const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
       if (j && Date.now() - j.t < 15000 && j.y > 0 && horsePage()) {
-        let n = 0; const stopR = function () { clearInterval(iv); document.removeEventListener('touchstart', stopR, true); }; document.addEventListener('touchstart', stopR, { capture: true, passive: true }); const iv = setInterval(function () { n++; const mx = document.documentElement.scrollHeight - window.innerHeight; window.scrollTo(0, Math.min(j.y, Math.max(mx, 0))); if ((mx >= j.y - 2 && Math.abs(window.scrollY - j.y) < 3 && n > 3) || n > 30) stopR(); }, 250);
+        let n = 0, done = 0; const stopR = function () { clearInterval(iv); document.removeEventListener('touchstart', stopR, true); }; document.addEventListener('touchstart', stopR, { capture: true, passive: true });
+        const iv = setInterval(function () {      // one jump when the page is tall enough, one check a moment later, then stop
+          n++; const mx = document.documentElement.scrollHeight - window.innerHeight;
+          if (!done && mx >= j.y - 2) { window.scrollTo(0, j.y); done = 1; return; }
+          if (done) { if (Math.abs(window.scrollY - j.y) > 40 && done < 2) { window.scrollTo(0, j.y); done = 2; return; } stopR(); return; }
+          if (n > 40) stopR();
+        }, 200);
       }
     } catch (e) { /* ignore */ }
 
