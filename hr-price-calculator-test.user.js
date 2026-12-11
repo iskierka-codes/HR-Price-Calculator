@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.14.1
+// @version      1.14.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2254,7 +2254,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.14.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.14.2 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2464,24 +2464,6 @@
       mem.push({ id: e.id, rec: r, inp: inputsOf(r), color: CCOL[(mem.length - 1) % CCOL.length], pin: e.pin, name: r.auto.name || r.id });
     });
     const sh = mem.slice(0, 6);
-    /* score for the ratings: where each compared horse stands among the horses with exactly its own twelve ratings (0 to 100 %), so horses with different ratings can be compared */
-    if (sh.length > 1) {
-      const rows = sh.map(function (m, i) { return { m: m, i: i, v: ratingView(m.rec) }; });
-      rows.sort(function (x, y) { const a = x.v && x.v.pos !== null ? x.v.pos : -1, b = y.v && y.v.pos !== null ? y.v.pos : -1; return b - a || x.i - y.i; });
-      w.appendChild(el('div', { class: 'sec', text: 'Score for the ratings' }));
-      const box = el('div', { class: 'rv' });
-      rows.forEach(function (q) {
-        const v = q.v, m = q.m, pct = v && v.pos !== null ? Math.round(v.pos / 5 * 100) : null;
-        let right;
-        if (pct !== null) right = [el('div', { class: 'rt' }, [el('i', { style: 'width:' + pct + '%;background:' + m.color })]), el('span', { class: 'rp', text: pct + ' %' })];
-        else right = [el('div', { class: 'rt' }), el('span', { class: 'rp na', text: !v ? 'no ratings read' : (v.e && v.e.n < 5 ? 'too few horses' : (v.state === 'loading' ? 'loading ...' : 'no data')) })];
-        box.appendChild(el('div', { class: 'rr', title: v && v.e ? v.e.n + ' horses with these ratings' + (v.prelim ? ' (preliminary: fewer than 10)' : '') : '' }, [
-          el('div', { class: 'rh' }, [el('span', { class: 'sw', style: 'background:' + m.color }), el('b', { text: m.name }), el('em', { text: v ? v.text + ' \u00b7 ' + v.conf.toFixed(3) + (v.prelim && pct !== null ? ' \u00b7 preliminary' : '') : '' })]),
-          el('div', { class: 'rb' }, right)]));
-      });
-      w.appendChild(box);
-      w.appendChild(el('div', { class: 'note', text: '100 % = best among all horses reported with exactly these ratings, 0 % = weakest (all-time highest confo, approximate). Sorted from high to low.' }));
-    }
     if (!uiPref.hidePrices) { const gz0 = gaugeSection(rec); if (gz0) w.appendChild(gz0); }      // first item of the Compare tab while prices are shown
     /* list of horses with pin switch */
     const lst = el('div', { class: 'cl' });
@@ -2520,6 +2502,25 @@
         lst2.scrollTop = keep.top;
       }
     } else w.appendChild(el('div', { class: 'note', text: 'Open other horses of this breed once, and they can be added here.' }));
+    /* score for the ratings: where each compared horse stands among the horses with exactly its own twelve ratings (0 to 100 %), so horses with different ratings can be compared */
+    if (sh.length > 1) {
+      const rows = sh.map(function (m, i) { return { m: m, i: i, v: ratingView(m.rec) }; });
+      rows.sort(function (x, y) { const a = x.v && x.v.pos !== null ? x.v.pos : -1, b = y.v && y.v.pos !== null ? y.v.pos : -1; return b - a || x.i - y.i; });
+      w.appendChild(el('div', { class: 'sec', text: 'Score for the ratings' }));
+      const box = el('div', { class: 'rv' });
+      rows.forEach(function (q) {
+        const v = q.v, m = q.m, pct = v && v.pos !== null ? Math.round(v.pos / 5 * 100) : null;
+        let right;
+        if (pct !== null) right = [el('div', { class: 'rt' }, [el('i', { style: 'width:' + pct + '%;background:' + m.color })]), el('span', { class: 'rp', text: pct + ' %' })];
+        else right = [el('div', { class: 'rt' }), el('span', { class: 'rp na', text: !v ? 'no ratings read' : (v.e && v.e.n < 5 ? 'too few horses' : (v.state === 'loading' ? 'loading ...' : 'no data')) })];
+        box.appendChild(el('div', { class: 'rr', title: v && v.e ? v.e.n + ' horses with these ratings' + (v.prelim ? ' (preliminary: fewer than 10)' : '') : '' }, [
+          el('div', { class: 'rh' }, [el('span', { class: 'sw', style: 'background:' + m.color }), el('b', { text: m.name }), el('em', { text: v ? v.text + ' \u00b7 ' + v.conf.toFixed(3) + (v.prelim && pct !== null ? ' \u00b7 preliminary' : '') : '' })]),
+          el('div', { class: 'rb' }, right)]));
+      });
+      w.appendChild(box);
+      w.appendChild(el('div', { class: 'note', text: '100 % = best among all horses reported with exactly these ratings, 0 % = weakest (all-time highest confo, approximate). Sorted from high to low.' }));
+    }
+    w.appendChild(el('div', { class: 'sec', text: 'Confo, GP and BT' }));
     w.appendChild(el('div', { class: 'note', text: 'Bars: share of the breed top (= 100 %), scale from 60 %. Small numbers: the values.' }));
     const mLab = ['Confo', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
     const f = [function (h) { return h.conf; }, function (h) { return h.gp; }, function (h) { return (Number(h.gp) / 10 + Number(h.conf)) / 2; }];
