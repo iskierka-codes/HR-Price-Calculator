@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.9
+// @version      1.13.10
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2253,7 +2253,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.9 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.10 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3524,6 +3524,18 @@
       else if (!on && st) st.remove();
     } catch (e) { /* ignore */ }
   }
+  function swVeil() {      // after a swipe: keep the new page covered until the price bar sits in its place, so the page does not jump while it builds up
+    try {
+      const v = document.createElement('div'); v.id = 'hrpc-sw-veil'; v.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;background:#eef0f3;z-index:2147482000;pointer-events:none;opacity:1;transition:opacity .15s';
+      (document.body || document.documentElement).appendChild(v);
+      const t0 = Date.now(); let ok = 0;
+      const iv = setInterval(function () {
+        const ready = pillHost && pillHost.isConnected && pillHost.style.display !== 'none' && pillHost.getBoundingClientRect().height > 20 && lastDebug && lastDebug.p && lastDebug.p.hasData;
+        ok = ready ? ok + 1 : 0;
+        if (ok >= 3 || Date.now() - t0 > 3200) { clearInterval(iv); v.style.opacity = '0'; setTimeout(function () { v.remove(); }, 250); }
+      }, 100);
+    } catch (e) { /* ignore */ }
+  }
   function swInit() {
     swStyle();
     let t0 = null;
@@ -3532,6 +3544,7 @@
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
     try {      // after a swipe the next horse opens at the same height
       const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
+      if (j && Date.now() - j.t < 15000 && horsePage()) swVeil();
       if (j && Date.now() - j.t < 15000 && j.y > 0 && horsePage()) {
         let n = 0, done = 0; const stopR = function () { clearInterval(iv); document.removeEventListener('touchstart', stopR, true); }; document.addEventListener('touchstart', stopR, { capture: true, passive: true });
         const iv = setInterval(function () {      // one jump when the page is tall enough, one check a moment later, then stop
