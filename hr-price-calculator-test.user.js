@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.14
+// @version      1.13.15
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2251,7 +2251,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.14 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.15 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3528,7 +3528,10 @@
     setTimeout(function () { try { if (/\/horses?\/\d+/i.test(location.pathname)) swToast(uiPref.swipe ? 'Swipe ready' : 'Swipe off'); } catch (e) { /* ignore */ } }, 1200);
     try { window.addEventListener('pageshow', function () { t0 = null; }); } catch (e) { /* ignore */ }
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
-    try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ }      // test: no scroll restore after a swipe
+    try {      // the page was reloaded after a swipe: back to the same height
+      const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
+      if (j && Date.now() - j.t < 15000 && j.y > 20 && horsePage()) swHold = { y: j.y, from: '', t: Date.now(), done: 0, at: 0 };
+    } catch (e) { /* ignore */ }
 
     const blocked = function (ev) {
       const path = ev.composedPath ? ev.composedPath() : [];
@@ -3544,7 +3547,7 @@
     const note = function (r) { cnt.last = r; return r; };
     let lx = 0, ly = 0;
     const onStart = function (ev) {
-      cnt.start++; t0 = null; if (!uiPref.swipe) { note('swipe is off'); return; } if (!horsePage()) { note('not a horse page'); return; } if (ev.touches.length !== 1) { note('more than one finger'); return; }
+      cnt.start++; t0 = null; swHold = null; if (!uiPref.swipe) { note('swipe is off'); return; } if (!horsePage()) { note('not a horse page'); return; } if (ev.touches.length !== 1) { note('more than one finger'); return; }
       const bl = blocked(ev); if (bl) { note('blocked: ' + bl); swToast('Swipe blocked: ' + bl); return; }
       const t = ev.touches[0]; if (t.clientX < 8 || t.clientX > window.innerWidth - 8) { note('screen edge'); swToast('Swipe blocked: screen edge'); return; }
       lx = t.clientX; ly = t.clientY; t0 = { x: t.clientX, y: t.clientY, t: Date.now() }; note('started');
@@ -3562,9 +3565,10 @@
       if (!el) { note('arrow missing'); swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
       note('go ' + (dx < 0 ? 'next' : 'previous')); swToast(dx < 0 ? 'Next horse' : 'Previous horse');
       const href = el.getAttribute('href'), y0 = Math.round(window.scrollY), u0 = location.href;
+      swHold = y0 > 20 ? { y: y0, from: location.pathname, t: Date.now(), done: 0, at: 0 } : null;      // keep the height on the next horse
       el.click();      // the same tap as on the game's own arrow: the page changes the horse itself
       if (href && /\/horses?\/\d+/i.test(href)) setTimeout(function () {      // fallback: if nothing happened, open the horse page directly (the page is reloaded then, at the same height)
-        try { if (location.href === u0) { location.href = new URL(href, location.href).href; } } catch (e) { /* ignore */ }
+        try { if (location.href === u0) { try { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: y0, t: Date.now() })); } catch (e) { /* ignore */ } location.href = new URL(href, location.href).href; } } catch (e) { /* ignore */ }
       }, 1800);
     };
     const o = { passive: true, capture: true };
@@ -3615,6 +3619,28 @@
     });
   }
 
+  /* ---------- watch loop (once per frame, cheap): a new horse inside the page, the bar's reserved place, the height after a swipe ---------- */
+  let swHold = null, watchPath = location.pathname, lastPoll = 0;
+  function rearmEarly() {
+    if (!pillHost) return;
+    if (!pillHost.isConnected) pillMode = '-';
+    earlyOn = true; earlyT0 = Date.now(); earlyGap = 0; earlyKick();
+  }
+  function watchStep() {
+    const isHorse = /\/horses?\/\d+/i.test(location.pathname);
+    if (location.pathname !== watchPath) { watchPath = location.pathname; if (isHorse) rearmEarly(); }
+    else if (isHorse && !earlyOn && pillHost && pillMode === 'below picture' && !pillHost.isConnected) rearmEarly();      // the game replaced its content and threw the bar out
+    if (reservedAt && Date.now() - lastPoll > 400) { lastPoll = Date.now(); if (Date.now() - reservedAt < 7000) tick(); }
+    const h = swHold;
+    if (h) {      // one jump back to the old height as soon as the new page is tall enough
+      const now = Date.now();
+      if (now - h.t > 9000 || !isHorse) swHold = null;
+      else if (!h.done && (h.from === '' || location.pathname !== h.from) && document.documentElement.scrollHeight - window.innerHeight >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
+      else if (h.done && now - h.at > 450) { if (Math.abs(window.scrollY - h.y) > 40 && h.done < 2) { window.scrollTo(0, h.y); h.done = 2; h.at = now; } else swHold = null; }
+    }
+  }
+  function watchLoop() { requestAnimationFrame(function () { try { watchStep(); } catch (e) { /* ignore */ } watchLoop(); }); }
+
   /* ---------- start ---------- */
   async function init() {
     try {
@@ -3636,7 +3662,7 @@
         if (area === 'local' && ch[KEY_SETTINGS]) { rawStore = ch[KEY_SETTINGS].newValue || null; const b = curBreed; curBreed = '\u0000'; applyBreed(b); renderAll(); }
       });
     } catch (e) { /* ignore */ }
-    earlyKick();
+    earlyKick(); watchLoop();
     new MutationObserver(function () { scheduleTick(); earlyKick(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     setInterval(scheduleTick, 3500);
     setInterval(placePill, 1200);
