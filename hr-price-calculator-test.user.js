@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.1
+// @version      1.13.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.2 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3491,7 +3491,9 @@
       if (r.width < 12 || r.height < 12 || r.width > 140 || r.height > 140 || top > 1600 || (e.textContent || '').trim().length > 2) return;
       const info = swInfo(e), p = SW_PREV.test(info), n = SW_NEXT.test(info);
       if (all) out.list.push({ e: e, info: info.replace(/\s+/g, ' ').trim().slice(0, 160) });
-      if (p && !n && !out.prev) out.prev = e; else if (n && !p && !out.next) out.next = e;
+      const tl = ((e.getAttribute('title') || '') + ' ' + (e.getAttribute('aria-label') || '')).toLowerCase();
+      if (/previous horse/.test(tl)) { out.prev = e; out.pe = 1; } else if (/next horse/.test(tl)) { out.next = e; out.ne = 1; }
+      else if (p && !n && !out.prev && !out.pe) out.prev = e; else if (n && !p && !out.next && !out.ne) out.next = e;
     });
     return out;
   }
@@ -3542,7 +3544,10 @@
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
       if (!el) { if (a.next || a.prev) return; swToast('Arrows not found'); return; }
       try { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: Math.round(window.scrollY), t: Date.now() })); } catch (e) { /* ignore */ }
-      swToast(dx < 0 ? 'Next horse' : 'Previous horse'); el.click();
+      swToast(dx < 0 ? 'Next horse' : 'Previous horse');
+      const href = el.getAttribute('href');
+      if (href && /\/horses?\/\d+/i.test(href)) { try { location.href = new URL(href, location.href).href; return; } catch (e) { /* fall back to a tap */ } }
+      el.click();
     }, { passive: true, capture: true });
   }
 
