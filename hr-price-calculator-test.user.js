@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.13
+// @version      1.13.14
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1750,6 +1750,7 @@
       if (!p.hasData && (st.confHigh !== null || st.showMax !== null || cmap)) { const sid = horseId(); if (horses[sid] && horses[sid].auto.gp != null) p.hasData = true; }
       lastDebug = { text: text, p: p, err: '' };
       if (!p.hasData) {
+        if (reservedAt && Date.now() - reservedAt > 4000) unreserve();
         setVisible(true);
         setFab('HRPC: no horse data');
         ui.title.textContent = 'HR Price Calculator';
@@ -1791,8 +1792,10 @@
       setVisible(true);
       if (idChanged) renderForm();
       renderResult();
+      unreserve(); setTimeout(rememberBarH, 500);
     } catch (e) {
       try {
+        unreserve();
         setVisible(true);
         setFab('HRPC error');
         lastDebug = { text: text, p: p, err: e && (e.stack || e.message || String(e)) };
@@ -2248,7 +2251,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.13 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.14 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3569,6 +3572,49 @@
     window.addEventListener('touchend', function (ev) { onEnd(ev, false); }, o); window.addEventListener('touchcancel', function (ev) { onEnd(ev, true); }, o);
   }
 
+  /* ---------- reserve the bar's place before the page is first drawn: a bar that appears later pushes the whole page down ---------- */
+  const BARH = 'hrpc_barh';
+  let earlyOn = true, earlyRaf = 0, earlyLast = 0, earlyT0 = Date.now(), reservedAt = 0;
+  function barHeightSaved() { try { const v = Number(localStorage.getItem(BARH)); return v >= 24 && v <= 160 ? v : 0; } catch (e) { return 0; } }
+  function rememberBarH() {      // the height of the finished bar, for the next horse page
+    try {
+      if (reservedAt || !pillHost || !pillHost.isConnected || pillMode !== 'below picture' || !ui.fab.classList.contains('wide')) return;
+      const h = Math.round(pillHost.getBoundingClientRect().height);
+      if (h >= 24 && h <= 160 && h !== barHeightSaved()) localStorage.setItem(BARH, String(h));
+    } catch (e) { /* ignore */ }
+  }
+  function unreserve() {
+    if (!reservedAt) return;
+    reservedAt = 0;
+    try { pillHost.style.height = ''; pillHost.style.overflow = ''; ui.fab.style.visibility = ''; } catch (e) { /* ignore */ }
+  }
+  function earlyReserve() {
+    if (!earlyOn) return;
+    if (Date.now() - earlyT0 > 8000 || !/\/horses?\/\d+/i.test(location.pathname) || window.innerWidth >= 700 || !pillHost || !ui.fab || (pillMode === 'below picture' && pillHost.style.display !== 'none')) { earlyOn = false; return; }
+    const h = barHeightSaved(); if (!h) { earlyOn = false; return; }
+    const sum = findSummary(); if (!sum) return;      // the page is not there yet: try again with the next change
+    const keep = inflowFail;
+    pillHost.style.height = h + 'px'; pillHost.style.overflow = 'hidden'; ui.fab.style.visibility = 'hidden'; reservedAt = Date.now();
+    pillHost.style.display = 'block';
+    try { placePill2(); } catch (e) { /* ignore */ }
+    if (pillMode === 'below picture' && pillHost.isConnected && pillHost.style.position === 'static') { earlyOn = false; return; }
+    try { (document.body || document.documentElement).appendChild(pillHost); } catch (e) { /* ignore */ }      // it did not sit properly: back to the normal way
+    pillHost.style.display = 'none'; unreserve(); inflowFail = keep; pillMode = '-'; earlyOn = false;
+  }
+  let earlyGap = 0;
+  function earlyKick() {
+    if (!earlyOn || earlyRaf) return;
+    earlyRaf = requestAnimationFrame(function () {      // runs before the next drawing of the page; the changes inside the page's own shadow DOM cannot be observed, so it looks at every frame (as long as that is cheap)
+      earlyRaf = 0;
+      if (!earlyOn) return;
+      if (Date.now() - earlyLast < earlyGap) { earlyKick(); return; }
+      const t = Date.now();
+      try { earlyReserve(); } catch (e) { earlyOn = false; }
+      earlyLast = Date.now(); earlyGap = Math.min(90, (earlyLast - t) * 8);
+      earlyKick();
+    });
+  }
+
   /* ---------- start ---------- */
   async function init() {
     try {
@@ -3590,7 +3636,8 @@
         if (area === 'local' && ch[KEY_SETTINGS]) { rawStore = ch[KEY_SETTINGS].newValue || null; const b = curBreed; curBreed = '\u0000'; applyBreed(b); renderAll(); }
       });
     } catch (e) { /* ignore */ }
-    new MutationObserver(scheduleTick).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    earlyKick();
+    new MutationObserver(function () { scheduleTick(); earlyKick(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     setInterval(scheduleTick, 3500);
     setInterval(placePill, 1200);
     window.addEventListener('resize', function () { placePill(); fitPanel(); });
