@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.12
+// @version      1.13.13
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.12 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.13 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3525,18 +3525,7 @@
     setTimeout(function () { try { if (/\/horses?\/\d+/i.test(location.pathname)) swToast(uiPref.swipe ? 'Swipe ready' : 'Swipe off'); } catch (e) { /* ignore */ } }, 1200);
     try { window.addEventListener('pageshow', function () { t0 = null; }); } catch (e) { /* ignore */ }
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
-    try {      // after a swipe the next horse opens at the same height
-      const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
-      if (j && Date.now() - j.t < 15000 && j.y > 0 && horsePage()) {
-        let n = 0, done = 0; const stopR = function () { clearInterval(iv); document.removeEventListener('touchstart', stopR, true); }; document.addEventListener('touchstart', stopR, { capture: true, passive: true });
-        const iv = setInterval(function () {      // one jump when the page is tall enough, one check a moment later, then stop
-          n++; const mx = document.documentElement.scrollHeight - window.innerHeight;
-          if (!done && mx >= j.y - 2) { window.scrollTo(0, j.y); done = 1; return; }
-          if (done) { if (Math.abs(window.scrollY - j.y) > 40 && done < 2) { window.scrollTo(0, j.y); done = 2; return; } stopR(); return; }
-          if (n > 40) stopR();
-        }, 200);
-      }
-    } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ }      // test: no scroll restore after a swipe
 
     const blocked = function (ev) {
       const path = ev.composedPath ? ev.composedPath() : [];
@@ -3572,7 +3561,7 @@
       const href = el.getAttribute('href'), y0 = Math.round(window.scrollY), u0 = location.href;
       el.click();      // the same tap as on the game's own arrow: the page changes the horse itself
       if (href && /\/horses?\/\d+/i.test(href)) setTimeout(function () {      // fallback: if nothing happened, open the horse page directly (the page is reloaded then, at the same height)
-        try { if (location.href === u0) { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: y0, t: Date.now() })); location.href = new URL(href, location.href).href; } } catch (e) { /* ignore */ }
+        try { if (location.href === u0) { location.href = new URL(href, location.href).href; } } catch (e) { /* ignore */ }
       }, 1800);
     };
     const o = { passive: true, capture: true };
