@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.5
+// @version      1.13.6
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.5 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.6 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3504,7 +3504,7 @@
   }
   function swReport() {      // shows what the script sees around the arrows, to copy and send
     let box = document.getElementById('hrpc-sw-report'); if (box) { box.remove(); return; }
-    const a = swArrows(true), L = ['arrows found: prev=' + !!a.prev + ' next=' + !!a.next + ' | small buttons/links in the top part: ' + a.list.length];
+    const sw = window.__hrpcSw || {}, a = swArrows(true), L = ['touch events seen: start=' + sw.start + ' move=' + sw.move + ' end=' + sw.end + ' cancel=' + sw.cancel + ' | last: ' + sw.last, 'swipe on=' + !!uiPref.swipe + ' | url ' + location.pathname, 'arrows found: prev=' + !!a.prev + ' next=' + !!a.next + ' | small buttons/links in the top part: ' + a.list.length];
     a.list.slice(0, 8).forEach(function (x, i) { L.push('--- ' + (i + 1) + ' ' + x.info); L.push(x.e.outerHTML.replace(/\s+/g, ' ').replace(/ (style|data-[a-z-]+)="[^"]*"/g, '').slice(0, 400)); });
     box = document.createElement('div'); box.id = 'hrpc-sw-report'; box.style.cssText = 'position:fixed;left:8px;right:8px;top:70px;z-index:2147483001;background:#fff;border:1px solid #888;padding:8px;border-radius:8px';
     const ta = document.createElement('textarea'); ta.readOnly = true; ta.rows = 12; ta.style.cssText = 'width:100%;font-size:11px;box-sizing:border-box'; ta.value = L.join('\n');
@@ -3534,23 +3534,33 @@
       }
       return '';
     };
-    document.addEventListener('touchstart', function (ev) {
-      t0 = null; if (!uiPref.swipe || !horsePage() || ev.touches.length !== 1) return;
-      const bl = blocked(ev); if (bl) { swToast('Swipe blocked: ' + bl); return; }
-      const t = ev.touches[0]; if (t.clientX < 8 || t.clientX > window.innerWidth - 8) { swToast('Swipe blocked: screen edge'); return; } t0 = { x: t.clientX, y: t.clientY, t: Date.now() };
-    }, { passive: true, capture: true });
-    document.addEventListener('touchend', function (ev) {
-      const s = t0; t0 = null; if (!s || !ev.changedTouches.length) return;
-      const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) swToast(Math.abs(dx) < 90 ? 'Swipe too short' : Math.abs(dy) > 45 ? 'Swipe too steep' : 'Swipe too slow'); return; }
+    const cnt = window.__hrpcSw = { start: 0, move: 0, end: 0, cancel: 0, last: '-' };
+    const note = function (r) { cnt.last = r; return r; };
+    let lx = 0, ly = 0;
+    const onStart = function (ev) {
+      cnt.start++; t0 = null; if (!uiPref.swipe) { note('swipe is off'); return; } if (!horsePage()) { note('not a horse page'); return; } if (ev.touches.length !== 1) { note('more than one finger'); return; }
+      const bl = blocked(ev); if (bl) { note('blocked: ' + bl); swToast('Swipe blocked: ' + bl); return; }
+      const t = ev.touches[0]; if (t.clientX < 8 || t.clientX > window.innerWidth - 8) { note('screen edge'); swToast('Swipe blocked: screen edge'); return; }
+      lx = t.clientX; ly = t.clientY; t0 = { x: t.clientX, y: t.clientY, t: Date.now() }; note('started');
+    };
+    const onMove = function (ev) { cnt.move++; if (t0 && ev.touches.length) { lx = ev.touches[0].clientX; ly = ev.touches[0].clientY; } };
+    const onEnd = function (ev, canceled) {
+      if (canceled) cnt.cancel++; else cnt.end++;
+      const s = t0; t0 = null; if (!s) return;
+      let ex = lx, ey = ly; if (!canceled && ev.changedTouches && ev.changedTouches.length) { ex = ev.changedTouches[0].clientX; ey = ev.changedTouches[0].clientY; }
+      const dx = ex - s.x, dy = ey - s.y;
+      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { note('rejected dx=' + Math.round(dx) + ' dy=' + Math.round(dy) + ' ms=' + (Date.now() - s.t) + (canceled ? ' (cancel)' : '')); if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) swToast(Math.abs(dx) < 90 ? 'Swipe too short' : Math.abs(dy) > 45 ? 'Swipe too steep' : 'Swipe too slow'); return; }
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
-      if (!el) { swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
+      if (!el) { note('arrow missing'); swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
       try { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: Math.round(window.scrollY), t: Date.now() })); } catch (e) { /* ignore */ }
-      swToast(dx < 0 ? 'Next horse' : 'Previous horse');
+      note('go ' + (dx < 0 ? 'next' : 'previous')); swToast(dx < 0 ? 'Next horse' : 'Previous horse');
       const href = el.getAttribute('href');
       if (href && /\/horses?\/\d+/i.test(href)) { try { location.href = new URL(href, location.href).href; return; } catch (e) { /* fall back to a tap */ } }
       el.click();
-    }, { passive: true, capture: true });
+    };
+    const o = { passive: true, capture: true };
+    window.addEventListener('touchstart', onStart, o); window.addEventListener('touchmove', onMove, o);
+    window.addEventListener('touchend', function (ev) { onEnd(ev, false); }, o); window.addEventListener('touchcancel', function (ev) { onEnd(ev, true); }, o);
   }
 
   /* ---------- start ---------- */
