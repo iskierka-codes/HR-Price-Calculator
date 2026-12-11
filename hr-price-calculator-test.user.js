@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.0
+// @version      1.13.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,9 +2248,9 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.0 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
-          (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
+          (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3523,21 +3523,22 @@
     const blocked = function (ev) {
       const path = ev.composedPath ? ev.composedPath() : [];
       for (let i = 0; i < path.length; i++) {
-        const n = path[i]; if (!n || n.nodeType !== 1) continue;
-        if (n.id === 'hrpc-host' || n.id === 'hrpc-pill' || n.id === 'hrpc-sw-report') return true;
-        if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return true;
-        if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+        const n = path[i]; if (!n || n.nodeType !== 1 || n === document.body || n === document.documentElement) continue;
+        if (n.id === 'hrpc-host' || n.id === 'hrpc-pill' || n.id === 'hrpc-sw-report') return 'panel';
+        if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return 'input';
+        if (n.scrollWidth > n.clientWidth + 40) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return 'scroll area ' + n.tagName.toLowerCase() + '.' + String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className).split(' ')[0]; }
       }
-      return false;
+      return '';
     };
     document.addEventListener('touchstart', function (ev) {
-      t0 = null; if (!uiPref.swipe || !horsePage() || ev.touches.length !== 1 || blocked(ev)) return;
-      const t = ev.touches[0]; if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return; t0 = { x: t.clientX, y: t.clientY, t: Date.now() };
+      t0 = null; if (!uiPref.swipe || !horsePage() || ev.touches.length !== 1) return;
+      const bl = blocked(ev); if (bl) { swToast('Swipe blocked: ' + bl); return; }
+      const t = ev.touches[0]; if (t.clientX < 24 || t.clientX > window.innerWidth - 24) { swToast('Swipe blocked: screen edge'); return; } t0 = { x: t.clientX, y: t.clientY, t: Date.now() };
     }, { passive: true, capture: true });
     document.addEventListener('touchend', function (ev) {
       const s = t0; t0 = null; if (!s || !ev.changedTouches.length) return;
       const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) return;
+      if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) swToast(Math.abs(dx) < 90 ? 'Swipe too short' : Math.abs(dy) > 45 ? 'Swipe too steep' : 'Swipe too slow'); return; }
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
       if (!el) { if (a.next || a.prev) return; swToast('Arrows not found'); return; }
       try { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: Math.round(window.scrollY), t: Date.now() })); } catch (e) { /* ignore */ }
