@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.1
+// @version      1.14.0
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.13.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.14.0' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -164,7 +164,7 @@
   const pending = {};       // asked / sent in this page session: key -> highest value
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.13.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.14.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -264,7 +264,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.13.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.14.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -382,7 +382,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.13.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.14.0 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1885,6 +1885,7 @@
     '.gsvg{width:100%;max-width:300px;display:block;margin:0 auto}.gsvg .s0{fill:var(--g0)}.gsvg .s1{fill:var(--g1)}.gsvg .s2{fill:var(--g2)}.gsvg .s3{fill:var(--g3)}.gsvg .s4{fill:var(--g4)}.gsvg .nd{fill:var(--gn)}.gsvg .gt{fill:var(--gt);font-weight:700}',
     '.gzm{text-align:center;margin-top:-6px}.gzm b{display:block;font-size:22px;line-height:1.15}.gzm span{font-size:12px;opacity:.75}',
     '.gzs{display:flex;justify-content:space-around;margin:10px 0 2px;text-align:center}.gzs em{display:block;font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.65}.gzs b{font-size:15px}',
+    '.rv{margin:6px 0 2px}.rv .rr{margin:7px 0}.rv .rh{display:flex;align-items:baseline;gap:6px;font-size:12.5px}.rv .rh .sw{flex:none}.rv .rh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rv .rh em{font-style:normal;font-size:11px;opacity:.7;white-space:nowrap}.rv .rb{display:flex;align-items:center;gap:8px;margin-top:3px}.rv .rt{flex:1;height:9px;border-radius:99px;background:rgba(127,127,127,.22);overflow:hidden}.rv .rt i{display:block;height:100%;border-radius:99px}.rv .rp{min-width:42px;text-align:right;font-size:12.5px;font-weight:700}.rv .rp.na{font-size:11px;font-weight:400;opacity:.7;min-width:0}',
     '.gzn{font-size:11.5px;opacity:.7;margin:8px 0 2px;line-height:1.4}.gzn button{margin-left:6px;font-size:11px;padding:2px 8px}',
     TH('boho', ['$P .gz{--g0:#c98068;--g1:#d9a27a;--g2:#dcc684;--g3:#9db89f;--g4:#6f9f95;--gn:#26403f}']),
     TH('pop', ['$P .gz{--g0:#e8634a;--g1:#f2a541;--g2:#f1dd9f;--g3:#7bbf8e;--g4:#4aa3b8;--gn:#1e3c3e}$P .gsvg .gt{fill:#1e3c3e}']),
@@ -2255,7 +2256,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.1'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.14.0'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2503,6 +2504,25 @@
         lst2.scrollTop = keep.top;
       }
     } else w.appendChild(el('div', { class: 'note', text: 'Open other horses of this breed once, and they can be added here.' }));
+    /* score for the ratings: where each compared horse stands among the horses with exactly its own twelve ratings (0 to 100 %), so horses with different ratings can be compared */
+    if (sh.length > 1) {
+      const rows = sh.map(function (m, i) { return { m: m, i: i, v: ratingView(m.rec) }; });
+      rows.sort(function (x, y) { const a = x.v && x.v.pos !== null ? x.v.pos : -1, b = y.v && y.v.pos !== null ? y.v.pos : -1; return b - a || x.i - y.i; });
+      w.appendChild(el('div', { class: 'sec', text: 'Score for the ratings' }));
+      const box = el('div', { class: 'rv' });
+      rows.forEach(function (q) {
+        const v = q.v, m = q.m, pct = v && v.pos !== null ? Math.round(v.pos / 5 * 100) : null;
+        let right;
+        if (pct !== null) right = [el('div', { class: 'rt' }, [el('i', { style: 'width:' + pct + '%;background:' + m.color })]), el('span', { class: 'rp', text: pct + ' %' })];
+        else right = [el('div', { class: 'rt' }), el('span', { class: 'rp na', text: !v ? 'no ratings read' : (v.e && v.e.n < 5 ? 'too few horses' : (v.state === 'loading' ? 'loading ...' : 'no data')) })];
+        box.appendChild(el('div', { class: 'rr', title: v && v.e ? v.e.n + ' horses with these ratings' + (v.prelim ? ' (preliminary: fewer than 10)' : '') : '' }, [
+          el('div', { class: 'rh' }, [el('span', { class: 'sw', style: 'background:' + m.color }), el('b', { text: m.name }), el('em', { text: v ? v.text + ' \u00b7 ' + v.conf.toFixed(3) + (v.prelim && pct !== null ? ' \u00b7 preliminary' : '') : '' })]),
+          el('div', { class: 'rb' }, right)]));
+      });
+      w.appendChild(box);
+      w.appendChild(el('div', { class: 'note', text: '100 % = best among all horses reported with exactly these ratings, 0 % = weakest (all-time highest confo, approximate). Sorted from high to low.' }));
+    }
+    w.appendChild(el('div', { class: 'sec', text: 'Confo, GP and BT' }));
     w.appendChild(el('div', { class: 'note', text: 'Bars: share of the breed top (= 100 %), scale from 60 %. Small numbers: the values.' }));
     const mLab = ['Confo', 'GP', 'BT'], mTop = [S.topConf, S.topGP, S.topBT], mDec = [3, 0, 3];
     const f = [function (h) { return h.conf; }, function (h) { return h.gp; }, function (h) { return (Number(h.gp) / 10 + Number(h.conf)) / 2; }];
