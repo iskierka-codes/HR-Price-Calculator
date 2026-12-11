@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.10
+// @version      1.13.11
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1697,12 +1697,7 @@
   }
   function renderDebug() { if (ui.dbg) { try { ui.dbg.value = debugInfo(lastDebug.text, lastDebug.p, lastDebug.err); } catch (e) { ui.dbg.value = 'debug failed: ' + e; } } }
 
-  let tickFast = 0;
-  function scheduleTick() {
-    clearTimeout(tickTimer); tickTimer = setTimeout(tick, 1200);
-    // while the bar is not on a horse page yet, do not wait for the page to be quiet: a late bar pushes the whole page down
-    try { if (!tickFast && /\/horses?\/\d+/i.test(location.pathname) && !(pillHost && pillHost.isConnected && pillHost.style.display !== 'none')) tickFast = setTimeout(function () { tickFast = 0; tick(); }, 250); } catch (e) { /* ignore */ }
-  }
+  function scheduleTick() { clearTimeout(tickTimer); tickTimer = setTimeout(tick, 1200); }
 
   /* A value on the page above the stored game top can only mean that the top is outdated: it is raised automatically (conformation, GP, BT and the discipline percentages of the breed of the horse) and saved. */
   let topNote = '';
@@ -2253,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.10 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.11 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3532,7 +3527,7 @@
       const iv = setInterval(function () {
         const ready = pillHost && pillHost.isConnected && pillHost.style.display !== 'none' && pillHost.getBoundingClientRect().height > 20 && lastDebug && lastDebug.p && lastDebug.p.hasData;
         ok = ready ? ok + 1 : 0;
-        if (ok >= 3 || Date.now() - t0 > 3200) { clearInterval(iv); v.style.opacity = '0'; setTimeout(function () { v.remove(); }, 250); }
+        if (ok >= 3 || Date.now() - t0 > 5000) { clearInterval(iv); v.style.opacity = '0'; setTimeout(function () { v.remove(); }, 250); }
       }, 100);
     } catch (e) { /* ignore */ }
   }
