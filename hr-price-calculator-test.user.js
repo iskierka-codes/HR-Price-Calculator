@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.4
+// @version      1.13.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2248,7 +2248,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.4 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.5 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -3544,7 +3544,7 @@
       const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
       if (Math.abs(dx) < 90 || Math.abs(dy) > 45 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s.t > 700) { if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) swToast(Math.abs(dx) < 90 ? 'Swipe too short' : Math.abs(dy) > 45 ? 'Swipe too steep' : 'Swipe too slow'); return; }
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
-      if (!el) { if (a.next || a.prev) return; swToast('Arrows not found'); return; }
+      if (!el) { swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
       try { sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: Math.round(window.scrollY), t: Date.now() })); } catch (e) { /* ignore */ }
       swToast(dx < 0 ? 'Next horse' : 'Previous horse');
       const href = el.getAttribute('href');
