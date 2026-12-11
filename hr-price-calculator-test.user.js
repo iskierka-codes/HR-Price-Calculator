@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.13.16
+// @version      1.13.17
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2251,7 +2251,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.13.16 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.13.17 test'), (ui.ftBreed = document.createElement('span'), null)]),
           el('a', { text: 'swipe report', title: 'Shows what the script finds around the arrows next to the horse name, to copy and send', style: 'margin-left:auto;font-size:10px;opacity:.7', onclick: function () { swReport(); } }),
           (ui.ftSwipe = el('span', { class: 'tg', role: 'switch', title: 'Swipe left or right over the horse picture to go to the next or the previous horse (uses the arrows next to the horse name)', style: 'margin-left:10px', onclick: function () { uiPref = { hidePrices: uiPref.hidePrices, swipe: !uiPref.swipe }; try { store.set({ [KEY_UI]: uiPref }); } catch (e) { /* ignore */ } ui.ftSwipe.classList.toggle('on', !!uiPref.swipe); swStyle(); swToast(uiPref.swipe ? 'Swipe is on' : 'Swipe is off'); } }, [el('span', { class: 'trk' }, [el('i')]), el('span', { text: 'Swipe' })])),
           (ui.ftSend = el('span', { class: 'fts' }))
@@ -2855,7 +2855,27 @@
     const cov = siteLayerOpen();
     if (cov !== (pillHost.style.visibility === 'hidden')) pillHost.style.visibility = cov ? 'hidden' : '';
     if (cov) return;
+    placePillSafe();
+  }
+  /* placePill2 with the browser's scroll anchoring switched off (it moves the page back when the bar is put in above the visible part, and the bar's position checks then fail: the bar fell back to the floating one);
+     the page is kept in place by hand instead */
+  function placePillSafe() {
+    const root = document.documentElement, y0 = window.scrollY;
+    let wasH = 0;
+    if (pillHost.isConnected && pillHost.style.position === 'static') { const q = pillHost.getBoundingClientRect(); if (q.top + q.height <= 1) wasH = q.height; }
+    const prev = root.style.overflowAnchor; root.style.overflowAnchor = 'none';
     try { placePill2(); } catch (e) { pillErr = String(e && e.message || e); try { fixedPill(); } catch (x) { /* ignore */ } }
+    root.style.overflowAnchor = prev;
+    try {
+      let nowH = 0;
+      if (pillHost.isConnected && pillHost.style.position === 'static') { const q = pillHost.getBoundingClientRect(); if (q.top + q.height <= 1) nowH = q.height; }
+      const d = nowH - wasH;
+      if (y0 > 0 && Math.abs(d) > 0.5) window.scrollBy(0, d);
+    } catch (e) { /* ignore */ }
+  }
+  function fallbackPill() {      // no good place for the bar: floating bar, but not while the page is scrolled far down (then the bar waits until the page is scrolled up)
+    if (window.scrollY > 250) { try { if (pillHost.parentNode) pillHost.parentNode.removeChild(pillHost); } catch (e) { /* ignore */ } pillMode = '-'; pillWhy = 'scrolled down: bar waits for the place under the picture'; return; }
+    fixedPill();
   }
   function placePill2() {
     if (window.innerWidth >= 700 && tabsPlace()) return;
@@ -2874,11 +2894,11 @@
           if (ov) { pillMode = 'overlay'; pillWhy = 'summary-info, overlay: bar ' + ov.h + ', picture edge ' + ov.edge + ', block top ' + ov.peTop + ', padding ' + ov.pad + ' (in-flow attempts: ' + res.tried.join(' | ') + ')'; inflowFail = 0; return; }
         }
         if (res.level >= 0) { pillMode = 'below picture'; pillWhy = 'summary-info, level ' + res.level + ' (' + res.tried.join(' | ') + ')'; inflowFail = 0; return; }
-        inflowFail++; pillWhy = 'summary-info found, no level works: ' + res.tried.join(' | ');
-        fixedPill(); return;   // do not guess a worse place
+        if (window.scrollY <= 250) inflowFail++; pillWhy = 'summary-info found, no level works: ' + res.tried.join(' | ');
+        fallbackPill(); return;   // do not guess a worse place
       }
     }
-    if (!hero) { fixedPill(); return; }
+    if (!hero) { fallbackPill(); return; }
     if (pillMode === 'below picture' && !pillHost.isConnected) inflowFail += 3;   // the page threw the bar out again: use the fallback from now on
     const hr = hero.getBoundingClientRect(), M = 9;
     let pic = pictureEnd(hero), ip = null;
@@ -2900,10 +2920,10 @@
       }
       pillWhy = pic.via + ' B ' + Math.round(pic.bottom) + ', bar top ' + Math.round(r.top) + ' w ' + Math.round(r.width) + ' h ' + Math.round(r.height) + ', parent ' + (ip.parent.nodeType === 1 ? ip.parent.tagName + ' ' + getComputedStyle(ip.parent).display + '/' + getComputedStyle(ip.parent).flexDirection : 'shadow-root') + ', viewport ' + window.innerWidth + 'x' + window.innerHeight + ', scrollY ' + Math.round(window.pageYOffset) + ', hit ' + hit + ', connected ' + pillHost.isConnected;
       if (ok) { pillMode = 'below picture'; inflowFail = 0; return; }
-      inflowFail++;
+      if (window.scrollY <= 250) inflowFail++;
     } else if (pic) pillWhy = pic.via + ' B ' + Math.round(pic.bottom) + ': no insertion point found; ' + (pic.start ? pillTrace(pic.start) : '');
     else pillWhy = 'no picture edge found';
-    fixedPill();
+    fallbackPill();
   }
 
   /* the text block under the picture (#summary-info of the horse page): the bar goes in front of it or of the first ancestor level where this really works */
@@ -3530,7 +3550,7 @@
     const horsePage = function () { return /\/horses?\/\d+/i.test(location.pathname); };
     try {      // the page was reloaded after a swipe: back to the same height
       const j = JSON.parse(sessionStorage.getItem('hrpc_swy') || 'null'); sessionStorage.removeItem('hrpc_swy');
-      if (j && Date.now() - j.t < 15000 && j.y > 20 && horsePage()) swHold = { y: j.y, from: '', t: Date.now(), done: 0, at: 0 };
+      if (j && Date.now() - j.t < 15000 && j.y > 20 && horsePage()) swHold = { y: j.y, from: '', t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0 };
     } catch (e) { /* ignore */ }
 
     const blocked = function (ev) {
@@ -3564,8 +3584,14 @@
       const a = swArrows(false), el = dx < 0 ? a.next : a.prev;      // swipe to the left: next horse, to the right: previous horse
       if (!el) { note('arrow missing'); swToast(!(a.next || a.prev) ? 'Arrows not found' : dx < 0 ? 'No next-horse arrow on this page' : 'No previous-horse arrow on this page'); return; }
       note('go ' + (dx < 0 ? 'next' : 'previous')); swToast(dx < 0 ? 'Next horse' : 'Previous horse');
-      const href = el.getAttribute('href'), y0 = Math.round(window.scrollY), u0 = location.href;
-      swHold = y0 > 20 ? { y: y0, from: location.pathname, t: Date.now(), done: 0, at: 0 } : null;      // keep the height on the next horse
+      const href = el.getAttribute('href'), u0 = location.href;
+      let y0 = Math.round(window.scrollY);
+      try {      // on a short page (a foal at the foal pastures) the old height cannot be reached: it stays the target for the next horse
+        const mx0 = Math.max(0, document.documentElement.scrollHeight - window.innerHeight), st = JSON.parse(sessionStorage.getItem('hrpc_swt') || 'null');
+        if (st && Date.now() - st.t < 600000 && st.y > y0 && y0 >= mx0 - 3) y0 = st.y;
+        sessionStorage.setItem('hrpc_swt', JSON.stringify({ y: y0, t: Date.now() }));
+      } catch (e) { /* ignore */ }
+      swHold = y0 > 20 ? { y: y0, from: location.pathname, t: Date.now(), done: 0, at: 0, lastMx: null, stable: 0 } : null;      // keep the height on the next horse
       try { if (y0 > 20) sessionStorage.setItem('hrpc_swy', JSON.stringify({ y: y0, t: Date.now() })); else sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ }      // the page may be reloaded: the height survives that
       el.click();      // the same tap as on the game's own arrow: the page changes the horse itself
       if (href && /\/horses?\/\d+/i.test(href)) setTimeout(function () {      // fallback: if nothing happened, open the horse page directly (the page is reloaded then, at the same height)
@@ -3601,7 +3627,7 @@
     const keep = inflowFail;
     pillHost.style.height = h + 'px'; pillHost.style.overflow = 'hidden'; ui.fab.style.visibility = 'hidden'; reservedAt = Date.now();
     pillHost.style.display = 'block';
-    try { placePill2(); } catch (e) { /* ignore */ }
+    try { placePillSafe(); } catch (e) { /* ignore */ }
     if (pillMode === 'below picture' && pillHost.isConnected && pillHost.style.position === 'static') { earlyOn = false; return; }
     try { (document.body || document.documentElement).appendChild(pillHost); } catch (e) { /* ignore */ }      // it did not sit properly: back to the normal way
     pillHost.style.display = 'none'; unreserve(); inflowFail = keep; pillMode = '-'; earlyOn = false;
@@ -3636,8 +3662,14 @@
     if (h) {      // one jump back to the old height as soon as the new page is tall enough
       const now = Date.now();
       if (now - h.t > 9000 || !isHorse) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
-      else if (!h.done && (h.from === '' || location.pathname !== h.from) && document.documentElement.scrollHeight - window.innerHeight >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
-      else if (h.done && now - h.at > 450) { if (Math.abs(window.scrollY - h.y) > 40 && h.done < 2) { window.scrollTo(0, h.y); h.done = 2; h.at = now; } else { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } } }
+      else if (!h.done && (h.from === '' || location.pathname !== h.from)) {
+        const mx = document.documentElement.scrollHeight - window.innerHeight;
+        if (mx >= h.y - 2) { window.scrollTo(0, h.y); h.done = 1; h.at = now; }
+        else if (mx !== h.lastMx) { h.lastMx = mx; h.stable = now; }
+        else if (now - h.stable > 1300 && now - h.t > 1500) { window.scrollTo(0, Math.max(0, mx)); h.done = 3; h.at = now; }      // the page stays short: as far down as it goes
+      }
+      else if (h.done === 3 && now - h.at > 450) { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } }
+      else if (h.done && h.done !== 3 && now - h.at > 450) { if (Math.abs(window.scrollY - h.y) > 40 && h.done < 2) { window.scrollTo(0, h.y); h.done = 2; h.at = now; } else { swHold = null; try { sessionStorage.removeItem('hrpc_swy'); } catch (e) { /* ignore */ } } }
     }
   }
   function watchLoop() { requestAnimationFrame(function () { try { watchStep(); } catch (e) { /* ignore */ } watchLoop(); }); }
