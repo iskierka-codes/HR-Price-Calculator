@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.14.0
+// @version      1.14.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.14.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.14.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -161,12 +161,12 @@
   const RKEY = 'hrpc_report';
   const reportState = function () { const raw = gget(RKEY); let v = null; try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; } v = v || {}; if (v.mode !== 'auto' && v.mode !== 'off') v.mode = 'ask'; v.sent = v.sent || {}; return v; };
   const reportSave = function (s) { gset(RKEY, JSON.stringify(s)); };
-  const pending = {};       // asked / sent in this page session: key -> highest value
+  const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.14.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.14.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
-    const ok = function () { const s = reportState(); its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); }); reportSave(s); if (done) done(true); };
+    const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
@@ -211,10 +211,17 @@
     if (!SCRIPT_URL) return;
     const rs = reportState(); if (rs.mode === 'off') return;
     const st = sharedState(), sb = st.on && st.data ? st.data : null, fresh = [];
+    const nn = function (t) { return String(t || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); };      // the collector cleans names like this: compare the cleaned names
     added.forEach(function (it) {      // every value that holds a place in the local top 3 is reported; the collector decides what really counts
       const list = (((sb && sb.book || {})[breed] || {})[sex] || {})[it.key] || [];
-      if (list.some(function (x) { return x.id === id && x.v >= it.value - 1e-6; })) return;      // the shared book already has exactly this
+      const have = list.filter(function (x) { return x.id === id && x.v >= it.value - 1e-6; })[0];
       const k = breed + '|' + sex + '|' + it.key;
+      if (have) {      // the shared book already has exactly this value: only a changed name (e.g. a foal that got its name) is worth another report, once per name
+        const cn = nn(name), nk = k + '|' + id;
+        if (!cn || nn(have.name) === cn || (rs.sentName || {})[nk] === cn || pendingName[nk] === cn) return;
+        pendingName[nk] = cn; fresh.push({ key: it.key, label: it.label, value: it.value, sex: sex, id: id, name: name, t: it.t });
+        return;
+      }
       if (it.value > (rs.sent[k + '|' + id] || 0) && it.value > ((rs.declined || {})[k + '|' + id] || 0) && it.value > (pending[k + '|' + id] || 0)) fresh.push({ key: it.key, label: it.label, value: it.value, sex: sex, id: id, name: name, t: it.t });
     });
     if (!fresh.length) return;
@@ -264,7 +271,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.14.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.14.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -382,7 +389,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.14.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.14.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2256,7 +2263,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.14.0'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.14.1'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
