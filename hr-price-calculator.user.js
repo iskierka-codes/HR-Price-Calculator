@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.0
+// @version      1.15.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.15.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.15.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -71,6 +71,8 @@
       out.breeds[String(name).slice(0, 60)] = o;
     });
     if (okNum(j.bookEpoch, 1, 4e9)) out.bookEpoch = j.bookEpoch;
+    if (Array.isArray(j.retired)) out.retired = j.retired.slice(-1000).map(String).filter(function (x) { return /^[0-9]{4,10}$/.test(x); });      // horses reported as retired: they leave every record book
+    const fx = cleanFix({ fixes: j.fixes }); if (fx && fx.length) out.fixes = fx;      // record values that were taken away (a retired horse held them): replaced by the next best value
     if (j.book && typeof j.book === 'object') {     // record book: the best three mares / stallions per breed and value
       out.book = {};
       Object.keys(j.book).slice(0, 40).forEach(function (name) {
@@ -134,7 +136,8 @@
     } catch (e) { done(null); }
   }
   function applyFix(S, breed) {
-    fixState().list.forEach(function (f) {
+    const sd = sharedState(), sfx = (sd.on && sd.data && Array.isArray(sd.data.fixes)) ? sd.data.fixes : [];
+    fixState().list.concat(sfx).forEach(function (f) {
       if (f.breed !== breed) return;
       if (f.key.indexOf('disc:') === 0) { (S.disciplines || []).forEach(function (d) { if (d.name === f.key.slice(5) && Math.abs(Number(d.top) - f.from) < 1e-9) d.top = f.to; }); }
       else if (Math.abs(Number(S[f.key]) - f.from) < 1e-9) S[f.key] = f.to;
@@ -148,7 +151,7 @@
     if (Array.isArray(b.disciplines) && Array.isArray(S.disciplines)) S.disciplines = S.disciplines.map(function (d) { const x = b.disciplines.find(function (y) { return y.name === d.name; }); return x && x.top > d.top ? { name: d.name, top: x.top } : d; });
   }
   window.__hrpcSharedBreeds = function () { const st = sharedState(); if (!(st.on && st.data)) return []; const s = {}; Object.keys(st.data.breeds || {}).forEach(function (n) { s[n] = 1; }); Object.keys(st.data.book || {}).forEach(function (n) { s[n] = 1; }); return Object.keys(s); };
-  window.__hrpcSharedBook = function () { const st = sharedState(); return (st.on && st.data && st.data.book) ? { stamp: st.fetched || 0, book: st.data.book, epoch: st.data.bookEpoch || 0 } : null; };
+  window.__hrpcSharedBook = function () { const st = sharedState(); return (st.on && st.data && st.data.book) ? { stamp: st.fetched || 0, book: st.data.book, epoch: st.data.bookEpoch || 0, retired: st.data.retired || [] } : null; };
   window.__hrpcSharedInfo = function () {
     const st = sharedState(); if (!st.on) return 'Shared record file: switched off (Settings, Records).';
     if (!st.data) return 'Shared record file: not loaded yet. Open Settings, Records, "Save and check now".';
@@ -164,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -220,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.0'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.1'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -286,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.15.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.15.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -404,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.15.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.15.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1493,6 +1496,12 @@
     let sh = null; try { sh = window.__hrpcSharedBook && window.__hrpcSharedBook(); } catch (e) { sh = null; }
     if (!sh || !sh.book || sh.stamp === bookStamp) return;
     bookStamp = sh.stamp; let changed = false, reset = false;
+    if (Array.isArray(sh.retired) && sh.retired.length) {      // horses that somebody reported as retired: out of this record book too, and never collected again
+      let rc = false;
+      sh.retired.forEach(function (id) { if (!retiredSet[id]) { retiredSet[id] = Date.now(); rc = true; } });
+      Object.keys(book.breeds).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { const s0 = book.breeds[b][sx] || {}; Object.keys(s0).forEach(function (k) { const n0 = s0[k].length; s0[k] = s0[k].filter(function (x) { return !retiredSet[x.id]; }); if (s0[k].length !== n0) changed = true; }); }); });
+      if (rc) { try { store.set({ [KEY_RET]: retiredSet }); } catch (x) { /* ignore */ } }
+    }
     if (sh.epoch && sh.epoch > (book.epoch || 0)) { book = { v: 1, epoch: sh.epoch, breeds: {} }; changed = true; reset = true; }      // the creator reset all record books (e.g. a wrong entry was removed): start from the shared book again
     Object.keys(sh.book).forEach(function (breed) { ['Mare', 'Stallion'].forEach(function (sx) {
       const s = sh.book[breed][sx]; if (!s) return;
@@ -2294,7 +2303,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.0'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.1'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
