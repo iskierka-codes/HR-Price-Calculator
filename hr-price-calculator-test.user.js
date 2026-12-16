@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.0
+// @version      1.15.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1020,9 +1020,8 @@
     m = t.match(/\bSire:\s*(\d{2,3}\.\d+)\s*\|\s*([^\n|]*)/);
     if (m && out.pregnant) { out.sireConf = +m[1]; out.sireCounts = m[2].trim(); }
 
-    // a retired horse: the passport has the row "Date of retirement"; the badge "Retired" over the picture is a line of its own (checked against the page in content.js)
-    if (/^[ \t]*Date of retirement\b/mi.test(t)) out.retired = true;
-    if (/^[ \t]*Retired[ \t]*$/m.test(t)) out.retiredWord = true;
+    // a retired horse: only the passport row "Date of retirement" + a date counts. The badge, the name and the tagline are texts that players can write themselves, so they are never used.
+    if (/^[ \t]*Date of retirement[ \t]*[\t\n][ \t\n]*\d{1,2}[ \t]+[A-Za-z]{3,9}[ \t]+\d{4}\b/m.test(String(raw || ''))) out.retired = true;      // on the raw text: label and date are separate cells (a tab or a new line between them), which a name or tagline cannot contain
 
     // hero tabs "Dam | Foal" only exist while a foal is at foot
     if (/\bDam\s+Foal\b/.test(t)) out.hasFoalAtFoot = true;
@@ -1412,15 +1411,9 @@
   }
 
   /* ---------- record book: the three best mares and stallions per breed and value (confo, GP, BT, every discipline) ---------- */
-  let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {}, retChk = { t: 0, v: false };
-  /* retired horses (badge "Retired" over the picture, or the passport row "Date of retirement"): they leave the record book and are not collected again */
-  function retiredBadge() {
-    const now = Date.now(); if (now - retChk.t < 1500) return retChk.v;
-    let hit = false;
-    try { deepEach(document, function (e) { if (!hit && e.textContent && e.textContent.trim() === 'Retired') { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.top + (window.scrollY || 0) < 800) hit = true; } }); } catch (x) { hit = false; }
-    retChk = { t: now, v: hit }; return hit;
-  }
-  function isRetired(p) { return !!(p && (p.retired || (p.retiredWord && retiredBadge()))); }
+  let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {};
+  /* retired horses (passport row "Date of retirement"): they leave the record book and are not collected again */
+  function isRetired(p) { return !!(p && p.retired); }      // only the passport row "Date of retirement" with a date (parser); never the badge, name or tagline
   function bookRetire(rec) {
     const id = String(rec.id); let had = false, changed = false;
     Object.keys(book.breeds).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { const s = book.breeds[b][sx] || {}; Object.keys(s).forEach(function (k) { const n = s[k].length; s[k] = s[k].filter(function (x) { return x.id !== id; }); if (s[k].length !== n) { had = true; changed = true; } }); }); });
@@ -2299,7 +2292,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.0 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
