@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.5
+// @version      1.15.6
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1026,8 +1026,6 @@
     // a retired horse: only the passport row "Date of retirement" + a date counts. The badge, the name and the tagline are texts that players can write themselves, so they are never used.
     if (/^[ \t]*Date of retirement[ \t]*[\t\n][ \t\n]*\d{1,2}[ \t]+[A-Za-z]{3,9}[ \t]+\d{4}\b/m.test(String(raw || ''))) out.retired = true;      // on the raw text: label and date are separate cells (a tab or a new line between them), which a name or tagline cannot contain
 
-    if (/^[ \t]*Retired[ \t]*$/m.test(String(raw || ''))) out.retiredWord = true;      // only for the test diagnostics, never used to decide anything
-
     // hero tabs "Dam | Foal" only exist while a foal is at foot
     if (/\bDam\s+Foal\b/.test(t)) out.hasFoalAtFoot = true;
 
@@ -1418,29 +1416,23 @@
   /* ---------- record book: the three best mares and stallions per breed and value (confo, GP, BT, every discipline) ---------- */
   let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {};
   /* retired horses (passport row "Date of retirement"): they leave the record book and are not collected again */
-  function isRetired(p) { return !!(p && p.retired); }      // only the passport row "Date of retirement" with a date (parser); never the badge, name or tagline
-  let retDbgDone = false, retTicks = 0;
-  function retDump(text) {      // TEST VERSION ONLY: shows how the badge "Retired" is built on the page (tags, classes, position), so it can be read safely
-    if (retDbgDone || !window.__hrpcDbg) return; retDbgDone = true;
+  let retChk = { t: 0, v: false };
+  /* The badge over the picture is the status pill of the page: <hr-status-pill> with exactly the text "Retired" (a custom element, which a name or a tagline can never produce). It must sit in the top part of the page (the hero), so a retired foal card further down (Foals tab) does not count. */
+  function retiredPill() {
+    const now = Date.now(); if (now - retChk.t < 1500) return retChk.v;
+    let hit = false;
     try {
-      const hits = [];
-      deepEach(document, function (e) { if (e.textContent && /^[^\p{L}\p{N}]*Retired[^\p{L}\p{N}]*$/iu.test(e.textContent.trim())) hits.push(e); });
-      const deep = hits.filter(function (e) { return !hits.some(function (o) { return o !== e && e.contains(o); }); });
-      const lab = function (e) { return (e.tagName || '').toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.').slice(0, 40) : ''); };
-      const out = ['Retired diagnostics v1.15.5 (' + deep.length + ' elements found), scrollY ' + Math.round(window.scrollY || 0)];
-      const lines = String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return /Retire/i.test(l); }).slice(0, 4);
-      out.push('text lines with "Retire": ' + (lines.length ? lines.map(function (l) { return '[' + l.slice(0, 40) + ']'; }).join(' ') : 'none'));
-      deep.slice(0, 3).forEach(function (e, i) {
-        const chain = []; let n = e; for (let k = 0; k < 6 && n; k++) { chain.push(lab(n)); n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; if (n && n.nodeType === 11) n = n.host; if (n && n.nodeType === 9) break; }
-        const r = e.getBoundingClientRect(), par = e.parentNode && e.parentNode.nodeType === 1 ? e.parentNode : null;
-        out.push((i + 1) + ') ' + chain.join(' < '));
-        out.push('   rect top ' + Math.round(r.top) + ' left ' + Math.round(r.left) + ' w ' + Math.round(r.width) + ' h ' + Math.round(r.height));
-        if (par) out.push('   parent children: ' + Array.prototype.map.call(par.childNodes, function (c) { return c.nodeType === 3 ? '"' + c.nodeValue.trim().slice(0, 12) + '"' : lab(c); }).join(' | '));
+      deepEach(document, function (e) {
+        if (hit || !e.tagName || e.tagName.toLowerCase() !== 'hr-status-pill') return;
+        if ((deepText(e) + (e.shadowRoot ? deepText(e.shadowRoot) : '')).replace(/\s+/g, ' ').trim() !== 'Retired') return;      // the text sits in the shadow root of the pill
+        let n = e, r = null;
+        for (let k = 0; k < 6 && n; k++) { if (n.getBoundingClientRect) { const q = n.getBoundingClientRect(); if (q.width > 0 && q.height > 0) { r = q; break; } } n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
+        if (r && r.top + (window.scrollY || 0) < 800) hit = true;
       });
-      const nm = document.getElementById('name'); out.push('name element: ' + (nm ? lab(nm) : 'none found by id in light DOM'));
-      window.__hrpcDbg(out.join('\n'), 20000);
-    } catch (x) { window.__hrpcDbg('Retired diagnostics failed: ' + x, 8000); }
+    } catch (x) { hit = false; }
+    retChk = { t: now, v: hit }; return hit;
   }
+  function isRetired(p, text) { return !!((p && p.retired) || (/\bRetired\b/.test(text || '') && retiredPill())); }      // the passport row "Date of retirement" with a date (parser), or the status pill over the picture; never a name or a tagline
   function bookRetire(rec) {
     const id = String(rec.id); let had = false, changed = false;
     Object.keys(book.breeds).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { const s = book.breeds[b][sx] || {}; Object.keys(s).forEach(function (k) { const n = s[k].length; s[k] = s[k].filter(function (x) { return x.id !== id; }); if (s[k].length !== n) { had = true; changed = true; } }); }); });
@@ -1839,9 +1831,7 @@
       applyColour(rec, cmap);
       const nm = readHeading() || nameFromUrl(); if (nm) rec.auto.name = nm;
       applyBreed(rec.manual.breed || rec.auto.breed);
-      const retiredNow = isRetired(p);
-      if (!retiredNow && /\bRetire/i.test(text)) retDump(text);
-      else if (!retiredNow && !retDbgDone && window.__hrpcDbg && ++retTicks >= 8) { retDbgDone = true; window.__hrpcDbg('Retired diagnostics v1.15.5: no text with "Retire" found on this page (page text ' + text.length + ' characters)', 8000); }
+      const retiredNow = isRetired(p, text);
       raiseTops(rec, retiredNow);
       if (retiredNow) bookRetire(rec); else bookCollect(rec);
       bookMergeShared();
@@ -2329,7 +2319,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.5 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.6 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
