@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.12
+// @version      1.15.13
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2033,13 +2033,11 @@
     TH('editorial', ['$P .gz{--g0:#8a2e22;--g1:#b0573f;--g2:#c8a24a;--g3:#5f8f86;--g4:#1d6270;--gn:#1e3c3e}']),
     TH('knit', ['$P .gz{--g0:#b3262e;--g1:#d4883a;--g2:#e9dcb9;--g3:#2f5f8a;--g4:#2a2f4a;--gn:#2a2f4a}$P .gsvg text.gt:nth-of-type(2),$P .gsvg text.gt:nth-of-type(3){fill:#2a2f4a}$P .gzc{color:#9a4a45}'])
   ].join('');
-  /* strongest area of the horse: the heading of that value in the bar gets a small tag in the colours of the style; the bars in the panel */
-  const tag = function (bg, ink) { return '$F .hb .sm.best b{background:' + bg + ';box-shadow:0 -1px 0 1.5px ' + bg + ';color:' + ink + ';opacity:1}'; };
+  /* strongest area of the horse: a small dot in front of the heading of that value in the bar (the heading itself stays where it is) */
+  const dot = function (c) { return '$F .hb .sm.best b::before{background:' + c + '}'; };
   const BEST_CSS = [
-    '#fab .hb .sm.best b{width:fit-content;margin-left:auto;margin-right:auto;padding:0 4px;border-radius:3px;font-weight:700;background:#d5dedb;box-shadow:0 -1px 0 1.5px #d5dedb;color:#1e3c3e;opacity:1}',
-    TH('boho', [tag('#6b8f86', '#fffaf0')]), TH('pop', [tag('#f1dd9f', '#1e3c3e')]), TH('banner', [tag('#f3e8d0', '#1e3c3e')]), TH('night', [tag('#7fa7a4', '#0e2022')]),
-    TH('line', [tag('#5b7d7b', '#fff')]), TH('terrazzo', [tag('#1e3c3e', '#f4ead2')]), TH('editorial', ['$F .hb .sm.best b{background:none;box-shadow:none;border-radius:0;padding:0 2px 3px;color:#f1dd9f;border-bottom:2px solid #f1dd9f;opacity:1}']), TH('knit', [tag('#9a4a45', '#fff')]),
-    '#panel.th-knit .st .sr.on .rt i{background:#9a4a45!important}.st{padding:8px 0 6px}.st .sth{font-size:13px;margin:4px 0 6px}.st .sr{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}.st .sr span:first-child{width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st .sr .rt{flex:1;height:6px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden}.st .sr .rt i{display:block;height:100%;border-radius:99px;background:rgba(127,140,138,.55)}.st .sr em{font-style:normal;min-width:44px;text-align:right}.st .sr.on{font-weight:700}.st .sr.on .rt i{background:#3e8683}.st .stn{font-size:11px;opacity:.65;margin-top:2px}'
+    '#fab .hb .sm.best b{overflow:visible;opacity:1}#fab .hb .sm.best b::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;margin:0 3px 0 -7px;vertical-align:middle;position:relative;top:-.5px;background:#f1dd9f}',
+    TH('boho', [dot('#3e8683')]), TH('line', [dot('#3e8683')]), TH('terrazzo', [dot('#1e3c3e')]), TH('knit', [dot('#b3262e')])
   ].join('');
   const THEME_CSS = [
     '.lvc{display:none}',
@@ -2401,7 +2399,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.12 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.13 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2458,7 +2456,7 @@
     lead('Left:', 'conformation and GP.');
     lead('Middle:', 'Starting Bid and Buy Out (stallions also the stud fee range).');
     lead('Right:', 'BT and the best discipline (short name and percentage).');
-    para('The heading with the small coloured tag in the bar (Confo, GP, BT or Comp) shows where the horse is strongest compared with the breed top. BT means balanced: Confo and GP are about equally strong. It says nothing about how good the horse is overall.');
+    para('The small dot in front of a heading in the bar (Confo, GP, BT or Comp) shows where the horse is strongest compared with the breed top. BT means balanced: Confo and GP are about equally strong. It says nothing about how good the horse is overall.');
     para('The better a horse, the more the bar changes colour: dark blue-green normally, teal from level 8, terracotta from level 9, brick red at level 10. A value that causes the colour is highlighted. A “-” for conformation and BT means the horse has no conformation score yet. If the breed is not set up yet, a small bar with “Set up breed” appears instead.');
     h('The tabs of this panel');
     lead('Price:', 'the prices, any warnings and, below them, \u201cInputs\u201d: all values of the horse, filled in by themselves. What you usually have to type in comes first (see below).');
@@ -3541,10 +3539,10 @@
   const BEST_GAP = 3;
   function strongest(h, bd) {
     const c = Number(h.conf), g = Number(h.gp), bt = (g / 10 + c) / 2, d = bd.best;
-    if (h.noConf || !(c > 0) || !(g > 0) || !(S.topConf > 0) || !(S.topGP > 0) || !(S.topBT > 0)) return null;
+    if (h.noConf || !(c > 0) || !(g > 0) || !(S.topConf > 0) || !(S.topGP > 0) || !(S.topBT > 0)) return '';
     const v = { C: c / S.topConf * 100, G: g / S.topGP * 100, B: bt / S.topBT * 100, D: d && d.top > 0 ? d.pct / d.top * 100 : null };
     const k = v.D !== null && v.D >= v.B ? 'D' : v.C - v.G >= BEST_GAP ? 'C' : v.G - v.C >= BEST_GAP ? 'G' : 'B';
-    return { key: k, v: v };
+    return k;
   }
   function renderResult() {
     const rec = horses[curId]; if (!rec || !ui.result) return;
@@ -3571,7 +3569,7 @@
       if (fs.length) { const a0 = P.shortPrice(Math.min.apply(null, fs), S), b0 = P.shortPrice(Math.max.apply(null, fs), S); studTxt = a0 === b0 ? a0 : a0 + '–' + b0; }
     }
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
-    const sb = strongest(h, bd), sk = sb ? sb.key : '';
+    const sk = strongest(h, bd);
     const hide = !!uiPref.hidePrices, rb = hide ? ratingBarCard(rec) : null;
     if (ui.ftPrice) ui.ftPrice.classList.toggle('on', !hide); if (ui.ftSwipe) ui.ftSwipe.classList.toggle('on', !!uiPref.swipe);
     updateSend();
@@ -3610,13 +3608,6 @@
       lcard('BT', h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), bLv.toFixed(2), !h.noConf && bLv >= thr),      // BT: the mean of GP/10 and Confo (in the Confo format, so with the Confo step), between the two
       lcard('GP', String(Math.round(Number(h.gp))), gLv.toFixed(2), gLv >= thr)
     ]));
-    if (sb) {
-      const nm = { C: 'Confo', G: 'GP', B: 'BT', D: bestNames };
-      ui.result.appendChild(el('div', { class: 'st' }, [el('div', { class: 'sth' }, [document.createTextNode('Strongest in '), el('b', { text: nm[sk] })])]
-        .concat(['C', 'G', 'B', 'D'].filter(function (k) { return sb.v[k] !== null; }).map(function (k) {
-          return el('div', { class: 'sr' + (k === sk ? ' on' : '') }, [el('span', { text: nm[k], title: nm[k] }), el('div', { class: 'rt' }, [el('i', { style: 'width:' + Math.max(0, Math.min(100, (sb.v[k] - 60) * 2.5)).toFixed(1) + '%' })]), el('em', { text: sb.v[k].toFixed(1) + '%' })]);
-        }), [el('div', { class: 'stn', text: '% of the breed top, bars from 60 %. BT and disciplines are always closer to their top.' })])));
-    }
     const gz = hide ? gaugeSection(rec) : null; if (gz) ui.result.appendChild(gz);      // prices on: the comparison is the first item of the Compare tab
     const cmp = hide ? null : compositionEl(r); if (cmp) ui.result.appendChild(cmp);
 
