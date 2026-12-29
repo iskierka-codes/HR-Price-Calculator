@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.4
+// @version      1.15.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1419,15 +1419,17 @@
   let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {};
   /* retired horses (passport row "Date of retirement"): they leave the record book and are not collected again */
   function isRetired(p) { return !!(p && p.retired); }      // only the passport row "Date of retirement" with a date (parser); never the badge, name or tagline
-  let retDbgDone = false;
-  function retDump() {      // TEST VERSION ONLY: shows how the badge "Retired" is built on the page (tags, classes, position), so it can be read safely
+  let retDbgDone = false, retTicks = 0;
+  function retDump(text) {      // TEST VERSION ONLY: shows how the badge "Retired" is built on the page (tags, classes, position), so it can be read safely
     if (retDbgDone || !window.__hrpcDbg) return; retDbgDone = true;
     try {
       const hits = [];
-      deepEach(document, function (e) { if (e.textContent && e.textContent.trim() === 'Retired') hits.push(e); });
+      deepEach(document, function (e) { if (e.textContent && /^[^\p{L}\p{N}]*Retired[^\p{L}\p{N}]*$/iu.test(e.textContent.trim())) hits.push(e); });
       const deep = hits.filter(function (e) { return !hits.some(function (o) { return o !== e && e.contains(o); }); });
       const lab = function (e) { return (e.tagName || '').toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.').slice(0, 40) : ''); };
-      const out = ['Retired diagnostics (' + deep.length + ' found), scrollY ' + Math.round(window.scrollY || 0)];
+      const out = ['Retired diagnostics v1.15.5 (' + deep.length + ' elements found), scrollY ' + Math.round(window.scrollY || 0)];
+      const lines = String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return /Retire/i.test(l); }).slice(0, 4);
+      out.push('text lines with "Retire": ' + (lines.length ? lines.map(function (l) { return '[' + l.slice(0, 40) + ']'; }).join(' ') : 'none'));
       deep.slice(0, 3).forEach(function (e, i) {
         const chain = []; let n = e; for (let k = 0; k < 6 && n; k++) { chain.push(lab(n)); n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; if (n && n.nodeType === 11) n = n.host; if (n && n.nodeType === 9) break; }
         const r = e.getBoundingClientRect(), par = e.parentNode && e.parentNode.nodeType === 1 ? e.parentNode : null;
@@ -1838,7 +1840,8 @@
       const nm = readHeading() || nameFromUrl(); if (nm) rec.auto.name = nm;
       applyBreed(rec.manual.breed || rec.auto.breed);
       const retiredNow = isRetired(p);
-      if (p && p.retiredWord && !retiredNow) retDump();
+      if (!retiredNow && /\bRetire/i.test(text)) retDump(text);
+      else if (!retiredNow && !retDbgDone && window.__hrpcDbg && ++retTicks >= 8) { retDbgDone = true; window.__hrpcDbg('Retired diagnostics v1.15.5: no text with "Retire" found on this page (page text ' + text.length + ' characters)', 8000); }
       raiseTops(rec, retiredNow);
       if (retiredNow) bookRetire(rec); else bookCollect(rec);
       bookMergeShared();
@@ -2326,7 +2329,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.4 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.5 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
