@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.4
+// @version      1.15.5
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.15.4' }; } }
+    runtime: { getManifest: function () { return { version: '1.15.5' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.4'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.5'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -211,7 +211,7 @@
     box.appendChild(hd); box.appendChild(body); wrap.appendChild(box); document.body.appendChild(wrap);
   }
   const pendingRet = {};
-  if (false) window.__hrpcDbg = function (t, ms) { try { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:6px;right:6px;bottom:70px;z-index:2147483647;background:#1e3c3e;color:#fff;font:600 11px Roboto,Arial,sans-serif;padding:8px;border-radius:8px;text-align:left;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto'; document.body.appendChild(d); d.addEventListener('click', function () { d.remove(); }); setTimeout(function () { d.remove(); }, ms || 4000); } catch (e) { /* ignore */ } };      // test version only
+  if (false) window.__hrpcDbg = function (t, ms) { try { const q = document.getElementById('hrpc-dbg'); if (q) q.remove(); const d = document.createElement('div'); d.id = 'hrpc-dbg'; d.textContent = t; d.style.cssText = 'position:fixed;left:6px;right:6px;bottom:70px;z-index:2147483647;background:#1e3c3e;color:#fff;font:600 11px Roboto,Arial,sans-serif;padding:8px;border-radius:8px;text-align:left;white-space:pre-wrap;word-break:break-all;max-height:60vh;overflow:auto'; document.body.appendChild(d); d.addEventListener('click', function () { d.remove(); }); setTimeout(function () { d.remove(); }, ms || 4000); } catch (e) { /* ignore */ } };      // test version only
   function postForm(body, ok, fail) {      // the same transport as the record reports
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400) ok(); else fail(); }, onerror: fail, ontimeout: fail });
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.4'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.5'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.15.4'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.15.5'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.15.4 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.15.5 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1022,6 +1022,9 @@
     // Pregnancy block: "Pregnancy / Covered 2 days ago / Sire: 74.408 | 8G 4A | ..."
     m = t.match(/Pregnancy\s+(?:Covered|Pregnant)\b[\s\S]{0,160}?\bSire\s*:/);
     if (m) out.pregnant = true;
+    // later in the pregnancy: "Unborn Colt / Due on Tue, Jan 05 / Sire: ..."
+    m = t.match(/\bUnborn\s+([A-Za-z]+)\b[\s\S]{0,60}?\bDue on\b[\s\S]{0,80}?\bSire\s*:/);
+    if (m) { out.pregnant = true; if (/^(Colt|Filly)$/.test(m[1])) out.unbornSex = m[1]; }
     m = t.match(/\bSire:\s*(\d{2,3}\.\d+)\s*\|\s*([^\n|]*)/);
     if (m && out.pregnant) { out.sireConf = +m[1]; out.sireCounts = m[2].trim(); }
 
@@ -1378,11 +1381,11 @@
     const foalAtFoot = o.foalAtFoot ? o.foalAtFoot === 'Yes' : !!lv.foal;
     const pregnant = o.pregnant ? o.pregnant === 'Yes' : !!lv.pregnant;
 
-    let foalOwn = null;
+    let foalOwn = null; const foalId = o.foalId || (rec.foalId && horses[rec.foalId] && horses[rec.foalId].auto.gp != null ? rec.foalId : null);      // picked by hand, or the foal behind the tab "Foal"
     if (foalAtFoot) {
       if (isNum(o.foalOwnManual)) foalOwn = Number(o.foalOwnManual);
-      else if (o.foalId && horses[o.foalId]) foalOwn = P.calcHorse(inputsOf(horses[o.foalId]), S, 'foal').own;
-      else warn.push("Foal value missing: open the foal's page once and pick it below, or enter its value.");
+      else if (foalId && horses[foalId]) foalOwn = P.calcHorse(inputsOf(horses[foalId]), S, 'foal').own;
+      else warn.push(rec.foalId ? "Foal value missing: tap the tab \u201cFoal\u201d at the picture once, or enter its value." : "Foal value missing: open the foal's page once and pick it below, or enter its value.");
     }
 
     let sireOwn = null, sireId = o.sireId || null, sireAuto = false;
@@ -1398,8 +1401,8 @@
     }
     return {
       ctx: { foalAtFoot: foalAtFoot, foalOwn: foalOwn, pregnant: pregnant, method: o.method || 'Average', sireOwn: sireOwn,
-             paidFee: isNum(o.paidFee) ? Number(o.paidFee) : null, unbornSex: o.unbornSex || 'Untested' },
-      warn: warn, sireId: sireId, sireAuto: sireAuto, foalAtFoot: foalAtFoot, pregnant: pregnant
+             paidFee: isNum(o.paidFee) ? Number(o.paidFee) : null, unbornSex: o.unbornSex || (rec.preg && rec.preg.sex) || 'Untested' },
+      warn: warn, foalId: foalId, sireId: sireId, sireAuto: sireAuto, foalAtFoot: foalAtFoot, pregnant: pregnant
     };
   }
 
@@ -1418,21 +1421,81 @@
   /* ---------- record book: the three best mares and stallions per breed and value (confo, GP, BT, every discipline) ---------- */
   let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {};
   /* retired horses (passport row "Date of retirement"): they leave the record book and are not collected again */
-  let retChk = { t: 0, v: false };
-  /* The badge over the picture is the status pill of the page: <hr-status-pill> with exactly the text "Retired" (a custom element, which a name or a tagline can never produce). It must sit in the top part of the page (the hero), so a retired foal card further down (Foals tab) does not count. */
-  function retiredPill() {
-    const now = Date.now(); if (now - retChk.t < 1500) return retChk.v;
-    let hit = false;
+  let pillChk = { t: 0, u: '', v: [] };
+  /* The badges over the picture are the status pills of the page: <hr-status-pill> whose text starts with its label, such as "Retired", "Pregnant" or "Covered" (a custom element, which a name or a tagline can never produce). A pill must sit in the top part of the page (the hero), so the cards further down (Foals tab) do not count. */
+  function heroPills() {
+    const now = Date.now(), u = location.pathname; if (u === pillChk.u && now - pillChk.t < 1000) return pillChk.v;
+    const out = [];
     try {
       deepEach(document, function (e) {
-        if (hit || !e.tagName || e.tagName.toLowerCase() !== 'hr-status-pill') return;
-        if ((deepText(e) + (e.shadowRoot ? deepText(e.shadowRoot) : '')).replace(/\s+/g, ' ').trim() !== 'Retired') return;      // the text sits in the shadow root of the pill
+        if (!e.tagName || e.tagName.toLowerCase() !== 'hr-status-pill') return;
+        const tx = (deepText(e) + (e.shadowRoot ? deepText(e.shadowRoot) : '')).replace(/\s+/g, ' ').trim();      // the text sits in the shadow root of the pill
         let n = e, r = null;
         for (let k = 0; k < 6 && n; k++) { if (n.getBoundingClientRect) { const q = n.getBoundingClientRect(); if (q.width > 0 && q.height > 0) { r = q; break; } } n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
-        if (r && r.top + (window.scrollY || 0) < 800) hit = true;
+        const lb = tx.match(/^(Retired|Pregnant|Covered)\b/);      // the pill also holds its help text ("Covered Covered What does 'covered' mean? ..."): only the label at the start counts
+        if (r && r.top + (window.scrollY || 0) < 800) out.push(lb ? lb[1] : tx.slice(0, 40));
       });
-    } catch (x) { hit = false; }
-    retChk = { t: now, v: hit }; return hit;
+    } catch (x) { out.length = 0; }
+    pillChk = { t: now, u: u, v: out }; return out;
+  }
+  function retiredPill() { return heroPills().indexOf('Retired') >= 0; }
+  /* The tabs "Dam" / "Foal" at the picture (<hr-tab-container>): the tab that is not open is a link to the other horse. On the page of a mare the link "Foal" leads to her foal at foot. */
+  function tabFoal() {
+    let id = null;
+    try {
+      deepEach(document, function (e) {
+        if (id || e.tagName !== 'A') return;
+        const m = (e.getAttribute('href') || '').match(/\/horses\/(\d{5,})/); if (!m || (e.textContent || '').trim() !== 'Foal') return;
+        let n = e; for (let k = 0; k < 10 && n; k++) { if (n.tagName && n.tagName.toLowerCase() === 'hr-tab-container') { id = m[1]; break; } n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
+      });
+    } catch (x) { id = null; }
+    return id;
+  }
+  /* Foal at foot: kept with the mare (rec.foalId) until the tab is gone. Returns true when something changed. */
+  function readFoal(rec, lv) {
+    const before = rec.foalId || null, id = tabFoal(), now = Date.now();
+    if (id && id !== String(rec.id)) { lv.noFoal = 0; rec.foalId = id; }
+    else if (rec.foalId) { if (!lv.noFoal) lv.noFoal = now; else if (now - lv.noFoal > 3000) delete rec.foalId; }
+    lv.foal = !!rec.foalId; return (rec.foalId || null) !== before;
+  }
+  /* The sire of the unborn foal: the horse link that directly follows the word "Sire" in the block "Pregnancy" (the nearest box around the link that says "Pregnancy", "Pregnant", "Covered" or "Due on"). Works whatever the sire is called and however the lines of the block are built. */
+  function findSire(ownId) {
+    const ids = [];
+    deepEach(document, function (e) {
+      if (e.tagName !== 'A') return;
+      const m = (e.getAttribute('href') || '').match(/\/horses\/(\d{5,})/); if (!m || m[1] === String(ownId)) return;
+      const nm = deepText(e).replace(/\s+/g, ' ').trim();
+      let n = e, sire = false;
+      for (let k = 0; k < 9 && n; k++) {
+        n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; if (!n || n.nodeType !== 1) break;
+        const tx = (deepText(n) + (n.shadowRoot ? ' ' + deepText(n.shadowRoot) : '')).replace(/\s+/g, ' ').trim(); if (tx.length > 700) break;
+        if (!sire) { const at = nm ? tx.indexOf(nm) : -1; if (at >= 0 ? /\bSire\s*:?\s*$/i.test(tx.slice(0, at)) : (/\bSire\b/i.test(tx) && !/\bDam\b/.test(tx))) sire = true; else if (/\b(Dam|Pedigree)\b/.test(tx)) break; }
+        if (sire && /\b(Pregnancy|Pregnant|Covered|Due on)\b/i.test(tx)) { if (ids.indexOf(m[1]) < 0) ids.push(m[1]); break; }
+      }
+    });
+    return ids.length === 1 ? ids[0] : null;      // more than one candidate: not clear, nothing is taken
+  }
+  /* Pregnancy: the pill "Pregnant" or "Covered" (visible in every tab), or the block "Pregnancy" of the Info tab. State and sire are kept with the horse (rec.preg) until the pregnancy is over. Returns true when something changed. */
+  function readPregnancy(rec, lv, p, text) {
+    const before = JSON.stringify([rec.preg || null, !!lv.pregnant]), pills = heroPills(), now = Date.now();
+    const pill = pills.indexOf('Pregnant') >= 0 ? 'Pregnant' : pills.indexOf('Covered') >= 0 ? 'Covered' : '';
+    const over = function () { delete rec.preg; lv.pregnant = false; lv.sireId = null; lv.sireConf = null; };
+    if (pill || p.pregnant) {
+      lv.noPill = 0;
+      if (rec.preg && rec.preg.s === 'Pregnant' && pill === 'Covered') over();      // covered again: a new pregnancy, the old sire no longer counts
+      const g = rec.preg || (rec.preg = {}); lv.pregnant = true;
+      if (pill) { g.s = pill; g.pill = true; }
+      if (p.pregnant && p.sireConf && p.sireConf !== g.sireConf) { if (g.sireConf) delete g.sireId; g.sireConf = p.sireConf; g.at = now; }
+      if (p.unbornSex) g.sex = p.unbornSex;      // "Unborn Colt" / "Unborn Filly"
+      if (/\bSire\b/i.test(text) && (!scanAt[rec.id] || now - scanAt[rec.id] > 3000)) {      // walk over the shadow DOM: not too often
+        scanAt[rec.id] = now;
+        const id = findSire(rec.id); if (id && g.sireId !== id) { g.sireId = id; if (!p.sireConf) delete g.sireConf; g.at = now; }
+      }
+    } else if (rec.preg && rec.preg.pill) {      // this mare had the pill: missing for some seconds on a loaded page = the pregnancy is over
+      if (!lv.noPill) lv.noPill = now; else if (now - lv.noPill > 3000) over();
+    } else if (/\bPassport\b/.test(text) && !/\bPregnancy\b/.test(text)) over();      // a collapsed block still shows its heading
+    if (rec.preg) { lv.pregnant = true; lv.sireId = rec.preg.sireId || null; lv.sireConf = rec.preg.sireConf || null; }
+    return JSON.stringify([rec.preg || null, !!lv.pregnant]) !== before;
   }
   function isRetired(p, text) { return !!((p && p.retired) || (/\bRetired\b/.test(text || '') && retiredPill())); }      // the passport row "Date of retirement" with a date (parser), or the status pill over the picture; never a name or a tagline
   function bookRetire(rec) {
@@ -1805,6 +1868,25 @@
   }
 
   const scanAt = {};
+  /* test version only: how the page builds the block "Pregnancy" when no sire was found */
+  function sireDbg() {
+    const out = [], seen = {}; const t = pageText();
+    const re = /Pregnancy|\bSire\b/g; let m; while ((m = re.exec(t)) && out.length < 4) { const x = t.slice(Math.max(0, m.index - 10), m.index + 130).replace(/\n+/g, ' / ').replace(/\s+/g, ' '); if (!/Covering success/.test(x)) { out.push('"' + x + '"'); re.lastIndex = m.index + 130; } }
+    deepEach(document, function (e) {
+      if (out.length > 9 || !Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && /\bSire\b/i.test(n.nodeValue); })) return;
+      let n = e; const o = []; for (let k = 0; k < 5 && n; k++) { if (n.tagName) o.push(n.tagName.toLowerCase()); n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
+      const par = e.parentElement, a = (par || e).querySelectorAll('a'); const x = o.join('<') + ' links: ' + Array.prototype.map.call(a, function (y) { return (y.getAttribute('href') || '').slice(0, 40); }).slice(0, 3).join(', ');
+      if (!seen[x]) { seen[x] = 1; out.push(x); }
+    });
+    return out.length ? '\nSIRE NOT FOUND, page says:\n' + out.join('\n') : '';
+  }
+  /* test version only: what was recognised */
+  function foalDbg(id, lv) {
+    const r = horses[id] || {}, n = function (x) { return x ? (horses[x] && horses[x].auto.name ? horses[x].auto.name + ' (' + x + ')' : x + ' (page not opened yet)') : '-'; };
+    if (!lv.pregnant && !lv.foal && !foalDbg.last) return;
+    const tx = 'TEST  Pregnant: ' + (lv.pregnant ? 'Yes' + (r.preg && r.preg.s ? ' (' + r.preg.s + ')' : '') + (r.preg && r.preg.sex ? ', unborn ' + r.preg.sex : '') : 'No') + (lv.pregnant ? '\nSire: ' + (lv.sireId ? n(lv.sireId) : lv.sireConf || 'open the Info tab once') + (lv.sireId ? '' : sireDbg()) : '') + '\nFoal at foot: ' + (lv.foal ? n(r.foalId) : 'No');
+    if (foalDbg.last === id + tx) return; foalDbg.last = id + tx; window.__hrpcDbg(tx, lv.pregnant && !lv.sireId ? 60000 : 12000);
+  }
   function tick() {
     let text = '', p = { hasData: false, disc: [] };
     if (!/\/horses?\/\d+/i.test(location.pathname)) { setVisible(false); return; }   // market and overview pages: no pill, no panel
@@ -1840,27 +1922,18 @@
       bookMergeShared();
       if (!rec.auto.sex) {
         const sx = detectSexDom();
-        if (sx) rec.auto.sex = sx; else if (p.pregnant) rec.auto.sex = 'Mare';
+        if (sx) rec.auto.sex = sx; else if (p.pregnant || heroPills().some(function (x) { return x === 'Pregnant' || x === 'Covered'; })) rec.auto.sex = 'Mare';
       }
-      const lv = live[id] || (live[id] = {});
-      if (p.pregnant) lv.pregnant = true; else if (/\bPassport\b/.test(text)) lv.pregnant = false;
-      if (p.hasFoalAtFoot) lv.foal = true;
-      if (p.sireConf) lv.sireConf = p.sireConf;
-
-      // sire link (pregnant mares): expensive walk over the shadow DOM, so only when needed and not too often
-      const now = Date.now();
-      if (lv.pregnant && !lv.sireId && (!scanAt[id] || now - scanAt[id] > 3000)) {
-        scanAt[id] = now;
-        const sc = scanDeep();
-        if (sc.sireId) lv.sireId = sc.sireId;
-      }
+      const lv = live[id] || (live[id] = rec.preg ? { pregnant: true, sireId: rec.preg.sireId || null, sireConf: rec.preg.sireConf || null } : {}); if (rec.foalId) lv.foal = true;
+      const c1 = curId && curId !== id ? false : readPregnancy(rec, lv, p, text), c2 = curId && curId !== id ? false : readFoal(rec, lv), pregChanged = c1 || c2;      // right after a change of the horse the page can still show the old one: read with the next tick
 
       const idChanged = id !== curId;
       curId = id; cmpSync(id);
-      if (isNew || idChanged || before !== JSON.stringify(rec.auto)) { rec.updated = Date.now(); scheduleSave(); }
+      if (isNew || idChanged || pregChanged || before !== JSON.stringify(rec.auto)) { rec.updated = Date.now(); scheduleSave(); }
       setVisible(true);
-      if (idChanged) renderForm();
+      if (idChanged || pregChanged) renderForm();
       renderResult();
+      if (window.__hrpcDbg) foalDbg(id, lv);
       unreserve(); setTimeout(rememberBarH, 500);
     } catch (e) {
       try {
@@ -2322,7 +2395,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.4'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.5'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2390,9 +2463,9 @@
     para('Under “Inputs” (Price tab) everything is filled in by itself. Tap a field to type your own value for this horse only. “Clear my overrides for this horse” sets everything back. The breed can be picked there as well if it was not recognised. Hidden genes (Sooty, Flaxen …) cannot be seen on the page, so add them by hand in the gene list. Visible colour genes come from the Colour tab of the horse.');
     h('Mares with a foal at foot');
     steps([
-      'Open the foal’s page once, so the tool knows its values.',
+      'Open the foal’s page once (tab “Foal” at the picture), so the tool knows its values. It is then picked by itself.',
       'Open the mare, then the Price tab, under “Inputs”, section “Foal at foot”. “Foal at foot?” is on Auto and switches to Yes when the page shows a foal. Otherwise set it to Yes.',
-      'Pick the foal under “Foal (recently viewed)”, or type its value into “or: foal value”.'
+      'To use another foal or value, pick it under “Foal (recently viewed)” or type it into “or: foal value”.'
     ]);
     para('The foal’s value is added to the mare’s price. How much of it counts is set in Settings, Foals.');
     h('Pregnant mares and the stallion');
@@ -2401,7 +2474,7 @@
       'Open the mare, then the Price tab, under “Inputs”, section “Pregnancy”. “Pregnant?” is on Auto and switches to Yes for a pregnant mare. Otherwise set it to Yes.',
       'The stallion is taken from the mare’s pedigree and shown as “Auto: name”. If not, pick him under “Sire (recently viewed)” or type his value into “or: sire value”.',
       'Choose the “Surcharge method”: Average (own stallion) uses the average of mare and stallion; Stud fee (external) uses his stud fee, which you can enter under “Stud fee paid”.',
-      'Set “Unborn foal” to Filly, Colt or Untested. Colt and Untested get the stallion deduction.'
+      '“Unborn foal” is on Auto and takes the sex from the Info tab, if the foal was tested. You can also set it to Filly, Colt or Untested. Colt and Untested get the stallion deduction.'
     ]);
     h('What the price is based on');
     para('Mostly on how good the horse is compared with the best horses in the game: conformation, GP and its strongest disciplines. On top come extras and deductions: ratings (VG, G+, G, BA), colour genes, clean lines, inbreeding (COI) and, for mares, a foal or a pregnancy.');
@@ -2448,7 +2521,7 @@
     const c = buildCtx(rec), o = rec.opts, main = inputsOf(rec);
     const out = { male: main.sex === 'Stallion', main: main, foal: null, sire: null };
     if (!out.male) {   // foal / unborn foal only with the switch on (Yes) and the horse found
-      if (c.foalAtFoot && o.foalId && horses[o.foalId]) out.foal = inputsOf(horses[o.foalId]);
+      if (c.foalAtFoot && c.foalId && horses[c.foalId]) out.foal = inputsOf(horses[c.foalId]);
       if (c.pregnant && c.sireId && horses[c.sireId]) out.sire = inputsOf(horses[c.sireId]);
     }
     return out;
@@ -2766,7 +2839,7 @@
       f.appendChild(el('div', { class: 'sec', text: 'Foal at foot' }));
       f.appendChild(selField(rec, o, 'foalAtFoot', 'Foal at foot?', [['', 'Auto (' + (lv.foal ? 'Yes' : 'No') + ')'], ['Yes', 'Yes'], ['No', 'No']], o.foalAtFoot, renderForm));
       if (o.foalAtFoot ? o.foalAtFoot === 'Yes' : lv.foal) {
-        f.appendChild(selField(rec, o, 'foalId', 'Foal (recently viewed)', [['', '— pick —']].concat(otherHorses().map(function (r) { return [r.id, labelOf(r)]; })), o.foalId));
+        f.appendChild(selField(rec, o, 'foalId', 'Foal (recently viewed)', [['', rec.foalId && horses[rec.foalId] && horses[rec.foalId].auto.gp != null ? 'Auto: ' + labelOf(horses[rec.foalId]) : '— pick —']].concat(otherHorses().map(function (r) { return [r.id, labelOf(r)]; })), o.foalId));
         add(numField(rec, 'foalOwnManual', 'or: foal value', '1', undefined, undefined, o));
       }
       f.appendChild(el('div', { class: 'sec', text: 'Pregnancy' }));
@@ -2777,10 +2850,10 @@
         const sireOpts = [['', ctxInfo.sireAuto ? 'Auto: ' + labelOf(horses[ctxInfo.sireId]) : '— pick —']]
           .concat(otherHorses().map(function (r) { return [r.id, labelOf(r)]; }));
         f.appendChild(selField(rec, o, 'sireId', 'Sire (recently viewed)', sireOpts, o.sireId));
-        f.appendChild(el('div', { class: 'hint', text: lv.sireId && !horses[lv.sireId] ? "Sire's page (ID " + lv.sireId + ") not seen yet - open it once." : (lv.sireConf ? 'Page says: sire ' + lv.sireConf + ' - open his page once so he appears in the list.' : '') }));
+        f.appendChild(el('div', { class: 'hint', text: lv.sireId && !horses[lv.sireId] ? "Sire's page (ID " + lv.sireId + ") not seen yet - open it once." : (lv.sireConf && !ctxInfo.sireId ? 'Page says: sire ' + lv.sireConf + ' - open his page once so he appears in the list.' : (!lv.sireId && !lv.sireConf && lv.pregnant ? 'Open the Info tab of this mare once (block \u201cPregnancy\u201d), then the tool knows the sire.' : '')) }));
         add(numField(rec, 'sireOwnManual', 'or: sire value', '1', undefined, undefined, o));
         add(numField(rec, 'paidFee', 'Stud fee paid (optional)', '1', undefined, undefined, o));
-        f.appendChild(selField(rec, o, 'unbornSex', 'Unborn foal', [['Untested', 'Untested'], ['Filly', 'Filly'], ['Colt', 'Colt']], o.unbornSex || 'Untested'));
+        f.appendChild(selField(rec, o, 'unbornSex', 'Unborn foal', [['', 'Auto (' + ((rec.preg && rec.preg.sex) || 'Untested') + ')'], ['Untested', 'Untested'], ['Filly', 'Filly'], ['Colt', 'Colt']], o.unbornSex));
       }
     }
     f = ui.form;
