@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.10
+// @version      1.15.11
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1020,6 +1020,9 @@
     // Pregnancy block: "Pregnancy / Covered 2 days ago / Sire: 74.408 | 8G 4A | ..."
     m = t.match(/Pregnancy\s+(?:Covered|Pregnant)\b[\s\S]{0,160}?\bSire\s*:/);
     if (m) out.pregnant = true;
+    // later in the pregnancy: "Unborn Colt / Due on Tue, Jan 05 / Sire: ..."
+    m = t.match(/\bUnborn\s+([A-Za-z]+)\b[\s\S]{0,60}?\bDue on\b[\s\S]{0,80}?\bSire\s*:/);
+    if (m) { out.pregnant = true; if (/^(Colt|Filly)$/.test(m[1])) out.unbornSex = m[1]; }
     m = t.match(/\bSire:\s*(\d{2,3}\.\d+)\s*\|\s*([^\n|]*)/);
     if (m && out.pregnant) { out.sireConf = +m[1]; out.sireCounts = m[2].trim(); }
 
@@ -1396,7 +1399,7 @@
     }
     return {
       ctx: { foalAtFoot: foalAtFoot, foalOwn: foalOwn, pregnant: pregnant, method: o.method || 'Average', sireOwn: sireOwn,
-             paidFee: isNum(o.paidFee) ? Number(o.paidFee) : null, unbornSex: o.unbornSex || 'Untested' },
+             paidFee: isNum(o.paidFee) ? Number(o.paidFee) : null, unbornSex: o.unbornSex || (rec.preg && rec.preg.sex) || 'Untested' },
       warn: warn, foalId: foalId, sireId: sireId, sireAuto: sireAuto, foalAtFoot: foalAtFoot, pregnant: pregnant
     };
   }
@@ -1453,6 +1456,23 @@
     else if (rec.foalId) { if (!lv.noFoal) lv.noFoal = now; else if (now - lv.noFoal > 3000) delete rec.foalId; }
     lv.foal = !!rec.foalId; return (rec.foalId || null) !== before;
   }
+  /* The sire of the unborn foal: the horse link that directly follows the word "Sire" in the block "Pregnancy" (the nearest box around the link that says "Pregnancy", "Pregnant", "Covered" or "Due on"). Works whatever the sire is called and however the lines of the block are built. */
+  function findSire(ownId) {
+    const ids = [];
+    deepEach(document, function (e) {
+      if (e.tagName !== 'A') return;
+      const m = (e.getAttribute('href') || '').match(/\/horses\/(\d{5,})/); if (!m || m[1] === String(ownId)) return;
+      const nm = deepText(e).replace(/\s+/g, ' ').trim();
+      let n = e, sire = false;
+      for (let k = 0; k < 9 && n; k++) {
+        n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; if (!n || n.nodeType !== 1) break;
+        const tx = (deepText(n) + (n.shadowRoot ? ' ' + deepText(n.shadowRoot) : '')).replace(/\s+/g, ' ').trim(); if (tx.length > 700) break;
+        if (!sire) { const at = nm ? tx.indexOf(nm) : -1; if (at >= 0 ? /\bSire\s*:?\s*$/i.test(tx.slice(0, at)) : (/\bSire\b/i.test(tx) && !/\bDam\b/.test(tx))) sire = true; else if (/\b(Dam|Pedigree)\b/.test(tx)) break; }
+        if (sire && /\b(Pregnancy|Pregnant|Covered|Due on)\b/i.test(tx)) { if (ids.indexOf(m[1]) < 0) ids.push(m[1]); break; }
+      }
+    });
+    return ids.length === 1 ? ids[0] : null;      // more than one candidate: not clear, nothing is taken
+  }
   /* Pregnancy: the pill "Pregnant" or "Covered" (visible in every tab), or the block "Pregnancy" of the Info tab. State and sire are kept with the horse (rec.preg) until the pregnancy is over. Returns true when something changed. */
   function readPregnancy(rec, lv, p, text) {
     const before = JSON.stringify([rec.preg || null, !!lv.pregnant]), pills = heroPills(), now = Date.now();
@@ -1463,12 +1483,11 @@
       if (rec.preg && rec.preg.s === 'Pregnant' && pill === 'Covered') over();      // covered again: a new pregnancy, the old sire no longer counts
       const g = rec.preg || (rec.preg = {}); lv.pregnant = true;
       if (pill) { g.s = pill; g.pill = true; }
-      if (p.pregnant) {      // the block with the sire is on the page
-        if (p.sireConf && p.sireConf !== g.sireConf) { if (g.sireConf) delete g.sireId; g.sireConf = p.sireConf; g.at = now; }
-        if (!scanAt[rec.id] || now - scanAt[rec.id] > 3000) {      // walk over the shadow DOM: not too often
-          scanAt[rec.id] = now;
-          const id = scanDeep().sireId; if (id && g.sireId !== id) { g.sireId = id; if (!p.sireConf) delete g.sireConf; g.at = now; }
-        }
+      if (p.pregnant && p.sireConf && p.sireConf !== g.sireConf) { if (g.sireConf) delete g.sireId; g.sireConf = p.sireConf; g.at = now; }
+      if (p.unbornSex) g.sex = p.unbornSex;      // "Unborn Colt" / "Unborn Filly"
+      if (/\bSire\b/i.test(text) && (!scanAt[rec.id] || now - scanAt[rec.id] > 3000)) {      // walk over the shadow DOM: not too often
+        scanAt[rec.id] = now;
+        const id = findSire(rec.id); if (id && g.sireId !== id) { g.sireId = id; if (!p.sireConf) delete g.sireConf; g.at = now; }
       }
     } else if (rec.preg && rec.preg.pill) {      // this mare had the pill: missing for some seconds on a loaded page = the pregnancy is over
       if (!lv.noPill) lv.noPill = now; else if (now - lv.noPill > 3000) over();
@@ -1847,12 +1866,24 @@
   }
 
   const scanAt = {};
+  /* test version only: how the page builds the block "Pregnancy" when no sire was found */
+  function sireDbg() {
+    const out = [], seen = {}; const t = pageText();
+    const re = /Pregnancy|\bSire\b/g; let m; while ((m = re.exec(t)) && out.length < 4) { const x = t.slice(Math.max(0, m.index - 10), m.index + 130).replace(/\n+/g, ' / ').replace(/\s+/g, ' '); if (!/Covering success/.test(x)) { out.push('"' + x + '"'); re.lastIndex = m.index + 130; } }
+    deepEach(document, function (e) {
+      if (out.length > 9 || !Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && /\bSire\b/i.test(n.nodeValue); })) return;
+      let n = e; const o = []; for (let k = 0; k < 5 && n; k++) { if (n.tagName) o.push(n.tagName.toLowerCase()); n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
+      const par = e.parentElement, a = (par || e).querySelectorAll('a'); const x = o.join('<') + ' links: ' + Array.prototype.map.call(a, function (y) { return (y.getAttribute('href') || '').slice(0, 40); }).slice(0, 3).join(', ');
+      if (!seen[x]) { seen[x] = 1; out.push(x); }
+    });
+    return out.length ? '\nSIRE NOT FOUND, page says:\n' + out.join('\n') : '';
+  }
   /* test version only: what was recognised */
   function foalDbg(id, lv) {
     const r = horses[id] || {}, n = function (x) { return x ? (horses[x] && horses[x].auto.name ? horses[x].auto.name + ' (' + x + ')' : x + ' (page not opened yet)') : '-'; };
     if (!lv.pregnant && !lv.foal && !foalDbg.last) return;
-    const tx = 'TEST  Pregnant: ' + (lv.pregnant ? 'Yes' + (r.preg && r.preg.s ? ' (' + r.preg.s + ')' : '') : 'No') + (lv.pregnant ? '\nSire: ' + (lv.sireId ? n(lv.sireId) : lv.sireConf || 'open the Info tab once') : '') + '\nFoal at foot: ' + (lv.foal ? n(r.foalId) : 'No');
-    if (foalDbg.last === id + tx) return; foalDbg.last = id + tx; window.__hrpcDbg(tx, 12000);
+    const tx = 'TEST  Pregnant: ' + (lv.pregnant ? 'Yes' + (r.preg && r.preg.s ? ' (' + r.preg.s + ')' : '') + (r.preg && r.preg.sex ? ', unborn ' + r.preg.sex : '') : 'No') + (lv.pregnant ? '\nSire: ' + (lv.sireId ? n(lv.sireId) : lv.sireConf || 'open the Info tab once') + (lv.sireId ? '' : sireDbg()) : '') + '\nFoal at foot: ' + (lv.foal ? n(r.foalId) : 'No');
+    if (foalDbg.last === id + tx) return; foalDbg.last = id + tx; window.__hrpcDbg(tx, lv.pregnant && !lv.sireId ? 60000 : 12000);
   }
   function tick() {
     let text = '', p = { hasData: false, disc: [] };
@@ -2362,7 +2393,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.10 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.11 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2441,7 +2472,7 @@
       'Open the mare, then the Price tab, under “Inputs”, section “Pregnancy”. “Pregnant?” is on Auto and switches to Yes for a pregnant mare. Otherwise set it to Yes.',
       'The stallion is taken from the mare’s pedigree and shown as “Auto: name”. If not, pick him under “Sire (recently viewed)” or type his value into “or: sire value”.',
       'Choose the “Surcharge method”: Average (own stallion) uses the average of mare and stallion; Stud fee (external) uses his stud fee, which you can enter under “Stud fee paid”.',
-      'Set “Unborn foal” to Filly, Colt or Untested. Colt and Untested get the stallion deduction.'
+      '“Unborn foal” is on Auto and takes the sex from the Info tab, if the foal was tested. You can also set it to Filly, Colt or Untested. Colt and Untested get the stallion deduction.'
     ]);
     h('What the price is based on');
     para('Mostly on how good the horse is compared with the best horses in the game: conformation, GP and its strongest disciplines. On top come extras and deductions: ratings (VG, G+, G, BA), colour genes, clean lines, inbreeding (COI) and, for mares, a foal or a pregnancy.');
@@ -2820,7 +2851,7 @@
         f.appendChild(el('div', { class: 'hint', text: lv.sireId && !horses[lv.sireId] ? "Sire's page (ID " + lv.sireId + ") not seen yet - open it once." : (lv.sireConf && !ctxInfo.sireId ? 'Page says: sire ' + lv.sireConf + ' - open his page once so he appears in the list.' : (!lv.sireId && !lv.sireConf && lv.pregnant ? 'Open the Info tab of this mare once (block \u201cPregnancy\u201d), then the tool knows the sire.' : '')) }));
         add(numField(rec, 'sireOwnManual', 'or: sire value', '1', undefined, undefined, o));
         add(numField(rec, 'paidFee', 'Stud fee paid (optional)', '1', undefined, undefined, o));
-        f.appendChild(selField(rec, o, 'unbornSex', 'Unborn foal', [['Untested', 'Untested'], ['Filly', 'Filly'], ['Colt', 'Colt']], o.unbornSex || 'Untested'));
+        f.appendChild(selField(rec, o, 'unbornSex', 'Unborn foal', [['', 'Auto (' + ((rec.preg && rec.preg.sex) || 'Untested') + ')'], ['Untested', 'Untested'], ['Filly', 'Filly'], ['Colt', 'Colt']], o.unbornSex));
       }
     }
     f = ui.form;
