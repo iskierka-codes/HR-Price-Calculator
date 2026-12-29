@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.5
+// @version      1.16.0
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.15.5' }; } }
+    runtime: { getManifest: function () { return { version: '1.16.0' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.5'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.16.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.5'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.16.0'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.15.5'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.16.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.15.5 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.16.0 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1868,6 +1868,109 @@
   }
 
   const scanAt = {};
+
+  /* ---------- sale form: a button takes over the calculated prices ----------
+   * The horse page keeps the shown Starting Bid / Buy Out of a horse (hrpc_prices); the page with the sale form offers them. Nothing happens without a tap, and the sale itself is always created by the player. */
+  const KEY_PRICES = 'hrpc_prices';
+  let lastPrice = '';
+  function keepPrice(rec, r) {
+    if (rec.auto.gp == null && !isNum(rec.manual.gp)) return;
+    const st = S.roundStep > 0 ? S.roundStep : 1, rd = function (x) { return Math.max(st, Math.round(x / st) * st); };
+    const sb = rd(r.sb), bo = rd(r.bo); if (!(sb > 0) || !(bo > 0) || !isFinite(sb + bo)) return;
+    const k = rec.id + '|' + sb + '|' + bo; if (k === lastPrice) return; lastPrice = k;
+    try {
+      store.get([KEY_PRICES], function (x) {      // read, change, write: several tabs can be open
+        const m = (x && x[KEY_PRICES]) || {}; m[rec.id] = { sb: sb, bo: bo, t: Date.now() };
+        const ids = Object.keys(m); if (ids.length > 500) ids.sort(function (a, b) { return m[a].t - m[b].t; }).slice(0, ids.length - 500).forEach(function (i) { delete m[i]; });
+        store.set({ [KEY_PRICES]: m });
+      });
+    } catch (e) { /* ignore */ }
+  }
+  const SALE = ['trade is private', 'accept offers', 'offer price', 'accept buyout', 'buyout price', 'duration'];
+  function saleLabels() {      // label text -> element
+    const out = {};
+    deepEach(document, function (e) {
+      if (!e.firstChild || /^(SCRIPT|STYLE|OPTION)$/.test(e.tagName) || e.id === 'hrpc-sale') return;
+      let own = ''; for (let n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) own += n.nodeValue;
+      own = own.replace(/\s+/g, ' ').replace(/[:*]/g, '').trim().toLowerCase();
+      if (own && SALE.indexOf(own) >= 0 && !out[own]) out[own] = e;
+    });
+    return out;
+  }
+  function saleField(lb, name, sel) {      // the control in the row of this label (a row with a second label is not a row any more)
+    let n = lb[name]; if (!n) return null;
+    for (let k = 0; k < 6 && n; k++) {
+      for (let i = 0; i < SALE.length; i++) if (SALE[i] !== name && lb[SALE[i]] && n.contains(lb[SALE[i]])) return null;
+      const f = n.querySelector && n.querySelector(sel); if (f) return f;
+      n = n.parentElement;
+    }
+    return null;
+  }
+  const seen = function (e) { return !!(e && e.getClientRects().length); };
+  const isOn = function (c) { return c.type === 'checkbox' ? c.checked : c.getAttribute('aria-checked') === 'true'; };
+  const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  async function saleOn(name) {
+    const get = function () { return saleField(saleLabels(), name, 'input[type=checkbox],[role=switch]'); };
+    for (let t = 0; t < 3; t++) {
+      const c = get(); if (!c) return false; if (isOn(c)) return true;
+      const r = c.getBoundingClientRect(), hidden = c.type === 'checkbox' && (r.width < 4 || r.height < 4 || getComputedStyle(c).opacity === '0');
+      const box = c.closest('label,.toggle') || c.parentElement;
+      ((t === 0) === hidden ? box : c).click();      // like a tap: on the visible switch, or on the control itself
+      await wait(250);
+    }
+    const c = get(); return !!c && isOn(c);
+  }
+  async function salePut(name, v) {
+    let f = null;
+    for (let t = 0; t < 8; t++) { f = saleField(saleLabels(), name, 'input:not([type=checkbox]):not([type=hidden]):not([type=radio])'); if (seen(f)) break; f = null; await wait(200); }
+    if (!f) return false;
+    const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); d.set.call(f, String(v));
+    ['input', 'change'].forEach(function (ev) { f.dispatchEvent(new Event(ev, { bubbles: true })); });
+    await wait(60); return f.value.replace(/\D/g, '') === String(v);
+  }
+  function saleHorse() {      // the horse of this sale: only when the page links to exactly one horse
+    const ids = [];
+    deepEach(document, function (e) { if (e.tagName !== 'A') return; const m = (e.getAttribute('href') || '').match(/\/horses?\/(\d{5,})/); if (m && ids.indexOf(m[1]) < 0) ids.push(m[1]); });
+    if (!ids.length) { const m = (location.pathname + location.search).match(/\d{7,}/); if (m) ids.push(m[0]); }
+    return ids;
+  }
+  let saleBusy = false;
+  function saleTick() {
+    if (saleBusy) return;
+    const old = document.getElementById('hrpc-sale'), drop = function () { if (old) old.remove(); };
+    if (uiPref.hidePrices) return drop();
+    const lb = saleLabels(), a = lb['accept buyout'] || lb['accept offers'], z = lb['duration']; if (!a || !z) return drop();
+    let row = lb['trade is private'] || lb['accept offers'] || a; while (row.parentElement && !row.parentElement.contains(z)) row = row.parentElement; if (!row.parentElement) return drop();
+    const ids = saleHorse();
+    store.get([KEY_PRICES], function (x) {
+      const p = ids.length === 1 ? ((x && x[KEY_PRICES]) || {})[ids[0]] : null, key = ids.join(',') + '|' + (p ? p.sb + '|' + p.bo + '|' + p.t : '');
+      let h = document.getElementById('hrpc-sale'); if (h && h.isConnected && h.dataset.k === key) return; if (h) h.remove();
+      h = document.createElement('div'); h.id = 'hrpc-sale'; h.dataset.k = key; h.style.cssText = 'display:block;clear:both;width:100%;flex:0 0 100%;grid-column:1/-1;box-sizing:border-box;margin:0 0 20px';
+      const r = h.attachShadow({ mode: 'open' }), css = el('style', { text: '.b{font:14px/1.4 Roboto,Arial,sans-serif;color:#1e3c3e;padding:12px 0 14px;border-bottom:1px solid #ddd8cc;margin:0 12px}.t{font-size:12px;color:#5b6b6a}.r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:4px}.r span b{font-size:17px}button{font:600 14px Roboto,Arial,sans-serif;background:#1e3c3e;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.6}.m{font-size:12.5px;margin-top:8px}.m:empty{display:none}.m.bad{color:#a83a2c}' });
+      const msg = el('div', { class: 'm' }), box = el('div', { class: 'b' }, [el('div', { class: 't', text: 'HR Price Calculator' })]);
+      if (p) {
+        const btn = el('button', { type: 'button', text: 'Fill in these prices' }), days = (Date.now() - p.t) / 864e5;
+        const say = function (t, bad) { msg.textContent = t; msg.className = 'm' + (bad ? ' bad' : ''); };
+        btn.addEventListener('click', async function () {
+          saleBusy = true; btn.disabled = true; say('');
+          const bad = [];
+          try {
+            if (!await saleOn('accept offers')) bad.push('switch on \u201cAccept offers\u201d');
+            if (!await saleOn('accept buyout')) bad.push('switch on \u201cAccept buyout\u201d');
+            if (!await salePut('offer price', p.sb)) bad.push('enter the offer price');
+            if (!await salePut('buyout price', p.bo)) bad.push('enter the buyout price');
+          } catch (e) { bad.push('check all fields'); }
+          say(bad.length ? 'Not everything worked. Please do this yourself: ' + bad.join(', ') + '.' : 'Filled in. Please check the prices, then create the sale yourself.', bad.length > 0);
+          saleBusy = false; btn.disabled = false;
+        });
+        box.appendChild(el('div', { class: 'r' }, [el('span', null, [document.createTextNode('SB '), el('b', { text: Number(p.sb).toLocaleString('en-US') })]), el('span', null, [document.createTextNode('BO '), el('b', { text: Number(p.bo).toLocaleString('en-US') })]), btn]));
+        if (days >= 1) say('Calculated on ' + new Date(p.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Open the horse\u2019s page for current values.');
+      } else box.appendChild(el('div', { class: 'm', text: ids.length > 1 ? 'More than one horse on this page, so no prices are offered.' : 'No prices for this horse yet. Open its page once, then come back.' }));
+      box.appendChild(msg); r.appendChild(css); r.appendChild(box);
+      row.parentElement.insertBefore(h, row);
+      if (window.__hrpcDbg && !saleTick.said) { saleTick.said = 1; window.__hrpcDbg('TEST sale form | horse: ' + (ids.slice(0, 4).join(', ') || 'none') + ' | page: ' + location.host + location.pathname.replace(/\d+/g, 'N').slice(0, 50) + '\nfields: ' + SALE.map(function (n) { const c = saleField(lb, n, 'input,select,[role=switch]'); return n + '=' + (c ? c.tagName.toLowerCase() + (c.type ? ':' + c.type : '') + (seen(c) ? '' : '(hidden)') : '-'); }).join(', '), 25000); }
+    });
+  }
   /* test version only: how the page builds the block "Pregnancy" when no sire was found */
   function sireDbg() {
     const out = [], seen = {}; const t = pageText();
@@ -1889,6 +1992,7 @@
   }
   function tick() {
     let text = '', p = { hasData: false, disc: [] };
+    try { if (!/^\/horses?\/\d+/i.test(location.pathname) || document.getElementById('hrpc-sale') || /^v2\./.test(location.host)) saleTick(); } catch (e) { /* ignore */ }
     if (!/\/horses?\/\d+/i.test(location.pathname)) { setVisible(false); return; }   // market and overview pages: no pill, no panel
     try {
       text = pageText();
@@ -2034,6 +2138,12 @@
     TH('terrazzo', ['$P .gz{--g0:#e9a58f;--g1:#f1c9a3;--g2:#e3d083;--g3:#9ec3bd;--g4:#7fb2c4;--gn:#1e3c3e}$P .gsvg .gt{fill:#1e3c3e}']),
     TH('editorial', ['$P .gz{--g0:#8a2e22;--g1:#b0573f;--g2:#c8a24a;--g3:#5f8f86;--g4:#1d6270;--gn:#1e3c3e}']),
     TH('knit', ['$P .gz{--g0:#b3262e;--g1:#d4883a;--g2:#e9dcb9;--g3:#2f5f8a;--g4:#2a2f4a;--gn:#2a2f4a}$P .gsvg text.gt:nth-of-type(2),$P .gsvg text.gt:nth-of-type(3){fill:#2a2f4a}$P .gzc{color:#9a4a45}'])
+  ].join('');
+  /* strongest area of the horse: a small dot in front of the heading of that value in the bar (the heading itself stays where it is) */
+  const dot = function (c) { return '$F .hb .sm.best b::before{background:' + c + '}'; };
+  const BEST_CSS = [
+    '#fab .hb .sm.best b{overflow:visible;opacity:1}#fab .hb .sm.best b::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;margin:0 3px 0 -7px;vertical-align:middle;position:relative;top:-.5px;background:#f1dd9f}',
+    TH('boho', [dot('#3e8683')]), TH('line', [dot('#3e8683')]), TH('terrazzo', [dot('#1e3c3e')]), TH('knit', [dot('#b3262e')])
   ].join('');
   const THEME_CSS = [
     '.lvc{display:none}',
@@ -2330,7 +2440,7 @@
     '.cat{margin:14px 0}.cat .bars{padding:3px 0;background:none}.brow{margin:2px 0}.bar{height:12px;line-height:12px}',
     '.ft{padding:9px 14px;background:#f6f3ec;border-top-color:#ddd8cc}',
     '.warn{margin:8px 14px}'
-  ].join('') + THEME_CSS + GAUGE_CSS;
+  ].join('') + THEME_CSS + BEST_CSS + GAUGE_CSS;
 
   function el(tag, props, kids) {
     const e = document.createElement(tag);
@@ -2395,7 +2505,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.5'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.16.0'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2452,6 +2562,7 @@
     lead('Left:', 'conformation and GP.');
     lead('Middle:', 'Starting Bid and Buy Out (stallions also the stud fee range).');
     lead('Right:', 'BT and the best discipline (short name and percentage).');
+    para('The small dot in front of a heading in the bar (Confo, GP, BT or Comp) shows where the horse is strongest compared with the breed top. BT means balanced: Confo and GP are about equally strong. It says nothing about how good the horse is overall.');
     para('The better a horse, the more the bar changes colour: dark blue-green normally, teal from level 8, terracotta from level 9, brick red at level 10. A value that causes the colour is highlighted. A “-” for conformation and BT means the horse has no conformation score yet. If the breed is not set up yet, a small bar with “Set up breed” appears instead.');
     h('The tabs of this panel');
     lead('Price:', 'the prices, any warnings and, below them, \u201cInputs\u201d: all values of the horse, filled in by themselves. What you usually have to type in comes first (see below).');
@@ -2461,6 +2572,8 @@
     lead('Records:', 'the record book: the best three mares and the best three stallions of each breed for conformation, GP, BT and every discipline, with a link to each horse. Geldings are not counted. It fills while you open horses and from the shared record file, so all your devices end up with the same list. Equal values are decided by the other values (conformation: BT, then GP; GP: BT, then conformation; BT: conformation, then GP; disciplines: the discipline GP).');
     h('Changing a value for one horse');
     para('Under “Inputs” (Price tab) everything is filled in by itself. Tap a field to type your own value for this horse only. “Clear my overrides for this horse” sets everything back. The breed can be picked there as well if it was not recognised. Hidden genes (Sooty, Flaxen …) cannot be seen on the page, so add them by hand in the gene list. Visible colour genes come from the Colour tab of the horse.');
+    h('Selling a horse');
+    para('On the page where you create a sale, the button \u201cFill in these prices\u201d enters the Starting Bid as offer price and the Buy Out as buyout price, and switches both on. It uses the prices from your last visit to the page of the horse. You can still change everything, and you create the sale yourself.');
     h('Mares with a foal at foot');
     steps([
       'Open the foal’s page once (tab “Foal” at the picture), so the tool knows its values. It is then picked by itself.',
@@ -3426,7 +3539,7 @@
     if (line2) ui.fab.appendChild(el('span', { class: 'l2 old', text: line2 }));
     ui.fab.classList.toggle('wide', !!d);
     if (d) {   // wide bar layout: left levels, centre prices, right best discipline
-      const sm = function (k, v, hl, sub) { return el('div', { class: 'sm' + (hl ? ' hl' : '') }, [el('b', { text: k }), el('span', { text: v })]); };
+      const sm = function (k, v, hl, key) { return el('div', { class: 'sm' + (hl ? ' hl' : '') + (key && key === d.best ? ' best' : '') }, [el('b', { text: k }), el('span', { text: v })]); };
       let cards;
       if (d.hide) {      // prices switched off: the middle shows what the confo is worth for the ratings of this horse
         const rb = d.rb || { label: 'CONFO VS RATINGS', value: '-' };
@@ -3437,8 +3550,8 @@
         if (d.bo != null) cards.appendChild(el('div', { class: 'cd' }, [el('b', { text: 'BO' }), el('span', { text: d.bo })]));
       }
       const mid = el('div', { class: 'mid' }, [cards]);
-      const rt = el('div', { class: 'rt' }, [sm('BT', d.bt, d.hlB)].concat(d.disc ? [sm('COMP', d.disc.abbr + ' ' + d.disc.pct, d.disc.hl)] : []));
-      ui.fab.appendChild(el('div', { class: 'hb' }, [el('div', { class: 'lt' }, [sm('CONFO', d.confRaw, d.hlC), sm('GP', d.gpRaw, d.hlG)]), mid, rt]));
+      const rt = el('div', { class: 'rt' }, [sm('BT', d.bt, d.hlB, 'B')].concat(d.disc ? [sm('COMP', d.disc.abbr + ' ' + d.disc.pct, d.disc.hl, 'D')] : []));
+      ui.fab.appendChild(el('div', { class: 'hb' }, [el('div', { class: 'lt' }, [sm('CONFO', d.confRaw, d.hlC, 'C'), sm('GP', d.gpRaw, d.hlG, 'G')]), mid, rt]));
     }
     fitKey = '';
     placePill();
@@ -3529,6 +3642,16 @@
       }
     } catch (e) { /* ignore */ }
   }
+  /* In which area is this horse strongest, compared with the records of its breed? BT and the disciplines are mixed values and therefore always sit closer to their record than Confo and GP, so the highest percentage alone would nearly always say BT:
+   * the best discipline, when it is at least as close to its record as BT; otherwise Confo or GP, when one of them is clearly ahead; otherwise BT (a balanced horse). Without all values and records: nothing. */
+  const BEST_GAP = 3;
+  function strongest(h, bd) {
+    const c = Number(h.conf), g = Number(h.gp), bt = (g / 10 + c) / 2, d = bd.best;
+    if (h.noConf || !(c > 0) || !(g > 0) || !(S.topConf > 0) || !(S.topGP > 0) || !(S.topBT > 0)) return '';
+    const v = { C: c / S.topConf * 100, G: g / S.topGP * 100, B: bt / S.topBT * 100, D: d && d.top > 0 ? d.pct / d.top * 100 : null };
+    const k = v.D !== null && v.D >= v.B ? 'D' : v.C - v.G >= BEST_GAP ? 'C' : v.G - v.C >= BEST_GAP ? 'G' : 'B';
+    return k;
+  }
   function renderResult() {
     const rec = horses[curId]; if (!rec || !ui.result) return;
     if (ui.panel) { ui.panel.classList.toggle('unk', !breedInfo.known); if (!breedInfo.known && tab !== 'price' && tab !== 'help' && tab !== 'book') showTab('price'); }
@@ -3543,6 +3666,7 @@
     const c = buildCtx(rec);
     const r = P.calcMain(h, c.ctx, S);
     const m = r.horse;
+    keepPrice(rec, r);
     const bd = P.bestDiscipline(m.comp);
 
     ui.title.textContent = rec.auto.name || ('Horse ' + rec.id);
@@ -3554,6 +3678,7 @@
       if (fs.length) { const a0 = P.shortPrice(Math.min.apply(null, fs), S), b0 = P.shortPrice(Math.max.apply(null, fs), S); studTxt = a0 === b0 ? a0 : a0 + '–' + b0; }
     }
     const thr = hiLv >= 9.995 ? 9.995 : hiLv >= 9 ? 9 : hiLv >= 8 ? 8 : Infinity;   // values that reach the current colour tier are highlighted
+    const sk = strongest(h, bd);
     const hide = !!uiPref.hidePrices, rb = hide ? ratingBarCard(rec) : null;
     if (ui.ftPrice) ui.ftPrice.classList.toggle('on', !hide); if (ui.ftSwipe) ui.ftSwipe.classList.toggle('on', !!uiPref.swipe);
     updateSend();
@@ -3561,7 +3686,7 @@
     if (ui.tabCalc) { ui.tabCalc.style.display = hide ? 'none' : ''; if (hide && tab === 'calc') showTab('price'); }
     setFab(hide ? (rb ? 'vs. other ' + rb.label.slice(10) + ': ' + rb.value : 'Prices hidden') : 'SB ' + r.sbShort, hide ? null : 'BO ' + r.boShort, bd.best ? bestNames + ' · Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%' : '',
       'Lvl Confo ' + (h.noConf ? '-' : cLv.toFixed(2)) + ' · GP ' + gLv.toFixed(2) + ' · BT ' + (h.noConf ? '-' : bLv.toFixed(2)), hiLv >= 9.995 ? 'top' : hiLv >= 9 ? 'high' : hiLv >= 8 ? 'mid' : '',
-      { hide: hide, rb: rb, sb: r.sbShort, bo: r.boShort, confRaw: h.noConf ? '-' : Number(h.conf).toFixed(3), gpRaw: String(Math.round(Number(h.gp))), btRaw: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), confo: cLv.toFixed(2), gp: gLv.toFixed(2), hlC: !h.noConf && cLv >= thr, hlG: gLv >= thr, bt: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), hlB: !h.noConf && bLv >= thr, stud: studTxt, disc: bd.best ? { abbr: (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }).join('/'), name: bestNames, lvl: (bd.best.level + 1).toFixed(2), pct: bd.best.pct.toFixed(1) + '%', hl: dLv >= thr } : null });
+      { best: sk, hide: hide, rb: rb, sb: r.sbShort, bo: r.boShort, confRaw: h.noConf ? '-' : Number(h.conf).toFixed(3), gpRaw: String(Math.round(Number(h.gp))), btRaw: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), confo: cLv.toFixed(2), gp: gLv.toFixed(2), hlC: !h.noConf && cLv >= thr, hlG: gLv >= thr, bt: h.noConf ? '-' : ((Number(h.gp) / 10 + Number(h.conf)) / 2).toFixed(2), hlB: !h.noConf && bLv >= thr, stud: studTxt, disc: bd.best ? { abbr: (bd.tied.length > 1 ? bd.tied : [bd.best]).map(function (x) { return ABBR[x.name] || x.name.slice(0, 2).toUpperCase(); }).join('/'), name: bestNames, lvl: (bd.best.level + 1).toFixed(2), pct: bd.best.pct.toFixed(1) + '%', hl: dLv >= thr } : null });
     renderDiscView(); renderChartView();
 
     ui.result.textContent = '';
