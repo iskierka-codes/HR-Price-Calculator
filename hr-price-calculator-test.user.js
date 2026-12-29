@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.16.1
+// @version      1.16.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -2579,7 +2579,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.16.1 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.16.2 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3773,7 +3773,7 @@
     if (!hide) ui.result.appendChild(line('Starting Bid', r.sbShort));
     if (!hide) ui.result.appendChild(line('Buy Out', r.boShort));
     if (bd.best) ui.result.appendChild(line('Best discipline', bestNames, 'Lvl ' + (bd.best.level + 1).toFixed(2) + ' · ' + bd.best.pct.toFixed(1) + '%'));
-    /* one "Stud fee" line: lower value first, then the higher one; only one value when both are equal; the conversion to DP / FT / WT (rounded to 5) as a range too */
+    /* one "Stud fee" line: lower value first, then the higher one; only one value when both are equal; the conversion to DP / FT / WT as a range too, in whole numbers and from the HRC value as shown, so it matches the slider in the stud form */
     const fees = [r.stud ? r.stud.fee : null, r.tableFee ? r.tableFee.fee : null].filter(function (v) { return v !== null; });
     if (fees.length && !hide) {
       const lo = Math.min.apply(null, fees), hi = Math.max.apply(null, fees);
@@ -3781,7 +3781,7 @@
       const rate = { DP: S.hrcDP, FT: S.hrcFT, WT: S.hrcWT };
       const rng = function (u) {
         if (!(rate[u] > 0)) return '-';
-        const q = function (v) { return Math.round(v / rate[u] / 5) * 5; }, a1 = q(lo), b1 = q(hi), f = function (v) { return v.toLocaleString('en-US'); };
+        const st = S.roundStep > 0 ? S.roundStep : 1, q = function (v) { return Math.round(Math.max(st, Math.round(v / st) * st) / rate[u]); }, a1 = q(lo), b1 = q(hi), f = function (v) { return v.toLocaleString('en-US'); };
         return (a1 === b1 ? f(a1) : f(a1) + '–' + f(b1)) + ' ' + u;
       };
       ui.result.appendChild(line('Stud fee', sLo === sHi ? sLo : sLo + ' – ' + sHi, rng('DP') + ' · ' + rng('FT') + ' · ' + rng('WT')));
