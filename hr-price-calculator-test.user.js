@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.9
+// @version      1.15.10
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1376,11 +1376,11 @@
     const foalAtFoot = o.foalAtFoot ? o.foalAtFoot === 'Yes' : !!lv.foal;
     const pregnant = o.pregnant ? o.pregnant === 'Yes' : !!lv.pregnant;
 
-    let foalOwn = null;
+    let foalOwn = null; const foalId = o.foalId || (rec.foalId && horses[rec.foalId] && horses[rec.foalId].auto.gp != null ? rec.foalId : null);      // picked by hand, or the foal behind the tab "Foal"
     if (foalAtFoot) {
       if (isNum(o.foalOwnManual)) foalOwn = Number(o.foalOwnManual);
-      else if (o.foalId && horses[o.foalId]) foalOwn = P.calcHorse(inputsOf(horses[o.foalId]), S, 'foal').own;
-      else warn.push("Foal value missing: open the foal's page once and pick it below, or enter its value.");
+      else if (foalId && horses[foalId]) foalOwn = P.calcHorse(inputsOf(horses[foalId]), S, 'foal').own;
+      else warn.push(rec.foalId ? "Foal value missing: tap the tab \u201cFoal\u201d at the picture once, or enter its value." : "Foal value missing: open the foal's page once and pick it below, or enter its value.");
     }
 
     let sireOwn = null, sireId = o.sireId || null, sireAuto = false;
@@ -1397,7 +1397,7 @@
     return {
       ctx: { foalAtFoot: foalAtFoot, foalOwn: foalOwn, pregnant: pregnant, method: o.method || 'Average', sireOwn: sireOwn,
              paidFee: isNum(o.paidFee) ? Number(o.paidFee) : null, unbornSex: o.unbornSex || 'Untested' },
-      warn: warn, sireId: sireId, sireAuto: sireAuto, foalAtFoot: foalAtFoot, pregnant: pregnant
+      warn: warn, foalId: foalId, sireId: sireId, sireAuto: sireAuto, foalAtFoot: foalAtFoot, pregnant: pregnant
     };
   }
 
@@ -1417,7 +1417,7 @@
   let book = { v: 1, breeds: {} }, bookTimer = null, bookStamp = 0, retiredSet = {};
   /* retired horses (passport row "Date of retirement"): they leave the record book and are not collected again */
   let pillChk = { t: 0, u: '', v: [] };
-  /* The badges over the picture are the status pills of the page: <hr-status-pill> with exactly one text such as "Retired", "Pregnant" or "Covered" (a custom element, which a name or a tagline can never produce). A pill must sit in the top part of the page (the hero), so the cards further down (Foals tab) do not count. */
+  /* The badges over the picture are the status pills of the page: <hr-status-pill> whose text starts with its label, such as "Retired", "Pregnant" or "Covered" (a custom element, which a name or a tagline can never produce). A pill must sit in the top part of the page (the hero), so the cards further down (Foals tab) do not count. */
   function heroPills() {
     const now = Date.now(), u = location.pathname; if (u === pillChk.u && now - pillChk.t < 1000) return pillChk.v;
     const out = [];
@@ -1427,12 +1427,32 @@
         const tx = (deepText(e) + (e.shadowRoot ? deepText(e.shadowRoot) : '')).replace(/\s+/g, ' ').trim();      // the text sits in the shadow root of the pill
         let n = e, r = null;
         for (let k = 0; k < 6 && n; k++) { if (n.getBoundingClientRect) { const q = n.getBoundingClientRect(); if (q.width > 0 && q.height > 0) { r = q; break; } } n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
-        if (r && r.top + (window.scrollY || 0) < 800) out.push(tx);
+        const lb = tx.match(/^(Retired|Pregnant|Covered)\b/);      // the pill also holds its help text ("Covered Covered What does 'covered' mean? ..."): only the label at the start counts
+        if (r && r.top + (window.scrollY || 0) < 800) out.push(lb ? lb[1] : tx.slice(0, 40));
       });
     } catch (x) { out.length = 0; }
     pillChk = { t: now, u: u, v: out }; return out;
   }
   function retiredPill() { return heroPills().indexOf('Retired') >= 0; }
+  /* The tabs "Dam" / "Foal" at the picture (<hr-tab-container>): the tab that is not open is a link to the other horse. On the page of a mare the link "Foal" leads to her foal at foot. */
+  function tabFoal() {
+    let id = null;
+    try {
+      deepEach(document, function (e) {
+        if (id || e.tagName !== 'A') return;
+        const m = (e.getAttribute('href') || '').match(/\/horses\/(\d{5,})/); if (!m || (e.textContent || '').trim() !== 'Foal') return;
+        let n = e; for (let k = 0; k < 10 && n; k++) { if (n.tagName && n.tagName.toLowerCase() === 'hr-tab-container') { id = m[1]; break; } n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; }
+      });
+    } catch (x) { id = null; }
+    return id;
+  }
+  /* Foal at foot: kept with the mare (rec.foalId) until the tab is gone. Returns true when something changed. */
+  function readFoal(rec, lv) {
+    const before = rec.foalId || null, id = tabFoal(), now = Date.now();
+    if (id && id !== String(rec.id)) { lv.noFoal = 0; rec.foalId = id; }
+    else if (rec.foalId) { if (!lv.noFoal) lv.noFoal = now; else if (now - lv.noFoal > 3000) delete rec.foalId; }
+    lv.foal = !!rec.foalId; return (rec.foalId || null) !== before;
+  }
   /* Pregnancy: the pill "Pregnant" or "Covered" (visible in every tab), or the block "Pregnancy" of the Info tab. State and sire are kept with the horse (rec.preg) until the pregnancy is over. Returns true when something changed. */
   function readPregnancy(rec, lv, p, text) {
     const before = JSON.stringify([rec.preg || null, !!lv.pregnant]), pills = heroPills(), now = Date.now();
@@ -1827,21 +1847,12 @@
   }
 
   const scanAt = {};
-  /* test version only: shows how the page builds the tabs "Dam" / "Foal" and which links to horses it has */
+  /* test version only: what was recognised */
   function foalDbg(id, lv) {
-    try {
-      const up = function (e) { const o = []; let n = e; for (let k = 0; k < 6 && n; k++) { if (n.tagName) o.push(n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\s+/).slice(0, 2).join('.') : '')); n = n.parentNode && n.parentNode.host ? n.parentNode.host : n.parentNode; } return o.join(' < '); };
-      const tabs = [], links = {};
-      deepEach(document, function (e) {
-        const own = Array.prototype.filter.call(e.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.nodeValue; }).join('').replace(/\s+/g, ' ').trim();
-        if (/^(Dam|Foal)$/.test(own) && tabs.length < 4) { const a = Array.prototype.map.call(e.attributes || [], function (x) { return x.name + '=' + String(x.value).slice(0, 40); }).join(' '); tabs.push(own + ' y' + Math.round(e.getBoundingClientRect().top + window.scrollY) + ': ' + up(e) + (a ? ' [' + a + ']' : '')); }
-        const m = e.tagName === 'A' && (e.getAttribute('href') || '').match(/\/horses\/(\d{5,})/);
-        if (m && m[1] !== id && !links[m[1]] && Object.keys(links).length < 6) links[m[1]] = (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 25) + ' | ' + up(e).slice(0, 90);
-      });
-      if (!tabs.length) return;
-      const tx = 'Foal diagnostics 1.15.9 (tap to close)\nURL ' + location.pathname.slice(0, 60) + '\npills: ' + (heroPills().join(', ') || '-') + ' | pregnant: ' + (lv.pregnant ? 'Yes' : 'No') + ' | sire: ' + (lv.sireId || lv.sireConf || '-') + '\n' + tabs.join('\n') + '\nlinks:\n' + (Object.keys(links).map(function (k) { return k + ' ' + links[k]; }).join('\n') || 'none');
-      if (foalDbg.last === tx) return; foalDbg.last = tx; window.__hrpcDbg(tx, 60000);
-    } catch (e) { window.__hrpcDbg('Foal diagnostics failed: ' + e.message, 20000); }
+    const r = horses[id] || {}, n = function (x) { return x ? (horses[x] && horses[x].auto.name ? horses[x].auto.name + ' (' + x + ')' : x + ' (page not opened yet)') : '-'; };
+    if (!lv.pregnant && !lv.foal && !foalDbg.last) return;
+    const tx = 'TEST  Pregnant: ' + (lv.pregnant ? 'Yes' + (r.preg && r.preg.s ? ' (' + r.preg.s + ')' : '') : 'No') + (lv.pregnant ? '\nSire: ' + (lv.sireId ? n(lv.sireId) : lv.sireConf || 'open the Info tab once') : '') + '\nFoal at foot: ' + (lv.foal ? n(r.foalId) : 'No');
+    if (foalDbg.last === id + tx) return; foalDbg.last = id + tx; window.__hrpcDbg(tx, 12000);
   }
   function tick() {
     let text = '', p = { hasData: false, disc: [] };
@@ -1880,9 +1891,8 @@
         const sx = detectSexDom();
         if (sx) rec.auto.sex = sx; else if (p.pregnant || heroPills().some(function (x) { return x === 'Pregnant' || x === 'Covered'; })) rec.auto.sex = 'Mare';
       }
-      const lv = live[id] || (live[id] = rec.preg ? { pregnant: true, sireId: rec.preg.sireId || null, sireConf: rec.preg.sireConf || null } : {});
-      const pregChanged = curId && curId !== id ? false : readPregnancy(rec, lv, p, text);      // right after a change of the horse the page can still show the old one: read with the next tick
-      if (p.hasFoalAtFoot) lv.foal = true;
+      const lv = live[id] || (live[id] = rec.preg ? { pregnant: true, sireId: rec.preg.sireId || null, sireConf: rec.preg.sireConf || null } : {}); if (rec.foalId) lv.foal = true;
+      const c1 = curId && curId !== id ? false : readPregnancy(rec, lv, p, text), c2 = curId && curId !== id ? false : readFoal(rec, lv), pregChanged = c1 || c2;      // right after a change of the horse the page can still show the old one: read with the next tick
 
       const idChanged = id !== curId;
       curId = id; cmpSync(id);
@@ -2352,7 +2362,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.9 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.10 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2420,9 +2430,9 @@
     para('Under “Inputs” (Price tab) everything is filled in by itself. Tap a field to type your own value for this horse only. “Clear my overrides for this horse” sets everything back. The breed can be picked there as well if it was not recognised. Hidden genes (Sooty, Flaxen …) cannot be seen on the page, so add them by hand in the gene list. Visible colour genes come from the Colour tab of the horse.');
     h('Mares with a foal at foot');
     steps([
-      'Open the foal’s page once, so the tool knows its values.',
+      'Open the foal’s page once (tab “Foal” at the picture), so the tool knows its values. It is then picked by itself.',
       'Open the mare, then the Price tab, under “Inputs”, section “Foal at foot”. “Foal at foot?” is on Auto and switches to Yes when the page shows a foal. Otherwise set it to Yes.',
-      'Pick the foal under “Foal (recently viewed)”, or type its value into “or: foal value”.'
+      'To use another foal or value, pick it under “Foal (recently viewed)” or type it into “or: foal value”.'
     ]);
     para('The foal’s value is added to the mare’s price. How much of it counts is set in Settings, Foals.');
     h('Pregnant mares and the stallion');
@@ -2478,7 +2488,7 @@
     const c = buildCtx(rec), o = rec.opts, main = inputsOf(rec);
     const out = { male: main.sex === 'Stallion', main: main, foal: null, sire: null };
     if (!out.male) {   // foal / unborn foal only with the switch on (Yes) and the horse found
-      if (c.foalAtFoot && o.foalId && horses[o.foalId]) out.foal = inputsOf(horses[o.foalId]);
+      if (c.foalAtFoot && c.foalId && horses[c.foalId]) out.foal = inputsOf(horses[c.foalId]);
       if (c.pregnant && c.sireId && horses[c.sireId]) out.sire = inputsOf(horses[c.sireId]);
     }
     return out;
@@ -2796,7 +2806,7 @@
       f.appendChild(el('div', { class: 'sec', text: 'Foal at foot' }));
       f.appendChild(selField(rec, o, 'foalAtFoot', 'Foal at foot?', [['', 'Auto (' + (lv.foal ? 'Yes' : 'No') + ')'], ['Yes', 'Yes'], ['No', 'No']], o.foalAtFoot, renderForm));
       if (o.foalAtFoot ? o.foalAtFoot === 'Yes' : lv.foal) {
-        f.appendChild(selField(rec, o, 'foalId', 'Foal (recently viewed)', [['', '— pick —']].concat(otherHorses().map(function (r) { return [r.id, labelOf(r)]; })), o.foalId));
+        f.appendChild(selField(rec, o, 'foalId', 'Foal (recently viewed)', [['', rec.foalId && horses[rec.foalId] && horses[rec.foalId].auto.gp != null ? 'Auto: ' + labelOf(horses[rec.foalId]) : '— pick —']].concat(otherHorses().map(function (r) { return [r.id, labelOf(r)]; })), o.foalId));
         add(numField(rec, 'foalOwnManual', 'or: foal value', '1', undefined, undefined, o));
       }
       f.appendChild(el('div', { class: 'sec', text: 'Pregnancy' }));
