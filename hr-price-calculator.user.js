@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.3
+// @version      1.15.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.15.3' }; } }
+    runtime: { getManifest: function () { return { version: '1.15.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.3'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.4'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.3'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.4'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.15.3'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.15.4'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.15.3 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.15.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2322,7 +2322,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.3'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.4'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3400,8 +3400,11 @@
     for (let i = 0; i < 5; i++) {
       const a0 = 180 - 36 * i - 0.8, a1 = 180 - 36 * (i + 1) + 0.8, p0 = pt(100, a0), p1 = pt(100, a1), p2 = pt(64, a1), p3 = pt(64, a0);
       svg.appendChild(sv('path', { class: 's' + i, d: 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + 'A100 100 0 0 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + 'A64 64 0 0 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + 'Z' }));
-      const m = 180 - 36 * i - 18, tp = pt(82, m), t = sv('text', { class: 'gt', x: tp[0].toFixed(1), y: (tp[1] + 2.6).toFixed(1), 'text-anchor': 'middle', 'font-size': 7, transform: 'rotate(' + (90 - m) + ' ' + tp[0].toFixed(1) + ' ' + tp[1].toFixed(1) + ')' });
-      t.textContent = RWORDS[i]; svg.appendChild(t);
+      const ra = 79.6, q0 = pt(ra, a0 + 0.8), q1 = pt(ra, a1 - 0.8), pid = 'hrpcg' + (gaugeSvg.n = (gaugeSvg.n || 0) + 1) + '_' + i;      // text runs along the curve of the segment
+      svg.appendChild(sv('path', { id: pid, d: 'M' + q0[0].toFixed(1) + ' ' + q0[1].toFixed(1) + 'A' + ra + ' ' + ra + ' 0 0 1 ' + q1[0].toFixed(1) + ' ' + q1[1].toFixed(1), fill: 'none', stroke: 'none' }));
+      const t = sv('text', { class: 'gt', 'font-size': 7, 'text-anchor': 'middle' }), tpath = sv('textPath', { startOffset: '50%' });
+      tpath.setAttribute('href', '#' + pid); tpath.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#' + pid);
+      tpath.textContent = RWORDS[i]; t.appendChild(tpath); svg.appendChild(t);
     }
     const an = 180 - 36 * pos, tip = pt(90, an), b1 = pt(5, an + 90), b2 = pt(5, an - 90);
     svg.appendChild(sv('polygon', { class: 'nd', points: tip[0].toFixed(1) + ',' + tip[1].toFixed(1) + ' ' + b1[0].toFixed(1) + ',' + b1[1].toFixed(1) + ' ' + b2[0].toFixed(1) + ',' + b2[1].toFixed(1) }));
