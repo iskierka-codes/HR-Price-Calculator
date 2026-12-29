@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.6
+// @version      1.15.7
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -1437,7 +1437,8 @@
     const id = String(rec.id); let had = false, changed = false;
     Object.keys(book.breeds).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { const s = book.breeds[b][sx] || {}; Object.keys(s).forEach(function (k) { const n = s[k].length; s[k] = s[k].filter(function (x) { return x.id !== id; }); if (s[k].length !== n) { had = true; changed = true; } }); }); });
     if (!retiredSet[id]) { retiredSet[id] = Date.now(); changed = true; const ids = Object.keys(retiredSet); if (ids.length > 3000) ids.sort(function (a, b) { return retiredSet[a] - retiredSet[b]; }).slice(0, ids.length - 3000).forEach(function (k) { delete retiredSet[k]; }); try { store.set({ [KEY_RET]: retiredSet }); } catch (x) { /* ignore */ } }
-    if (changed) { saveBook(); if (tab === 'book') renderBookView(); if (had && window.__hrpcDbg) window.__hrpcDbg('Retired horse: removed from your record book'); }
+    if (changed) { saveBook(); if (tab === 'book') renderBookView(); }
+    if (window.__hrpcDbg && !bookRetire.shown) { bookRetire.shown = true; window.__hrpcDbg(had ? 'Retired horse: removed from your record book' : 'Retired horse recognised (it was not in your record book)'); }      // test version only
     let sh = null; try { sh = window.__hrpcSharedBook && window.__hrpcSharedBook(); } catch (x) { sh = null; }
     let known = had; if (!known && sh && sh.book) Object.keys(sh.book).forEach(function (b) { ['Mare', 'Stallion'].forEach(function (sx) { const s = (sh.book[b] || {})[sx] || {}; Object.keys(s).forEach(function (k) { if (s[k].some(function (x) { return String(x.id) === id; })) known = true; }); }); });
     if (known && window.__hrpcReportRetired) { try { window.__hrpcReportRetired(id); } catch (x) { /* ignore */ } }
@@ -2319,7 +2320,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.6 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.7 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
