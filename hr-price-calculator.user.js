@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.15.1
+// @version      1.15.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.15.1' }; } }
+    runtime: { getManifest: function () { return { version: '1.15.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.15.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.1'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.15.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.15.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.15.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.15.1 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.15.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1749,12 +1749,12 @@
 
   /* A value on the page above the stored game top can only mean that the top is outdated: it is raised automatically (conformation, GP, BT and the discipline percentages of the breed of the horse) and saved. */
   let topNote = '';
-  function raiseTops(rec) {
+  function raiseTops(rec, retired) {
     try {
       if (!breedInfo.known) return;                               // breeds without own settings are not changed
       const a = rec.auto, conf = S.confSource === 'maxRange' ? a.confMaxRange : a.confAllTime, gp = a.gp;
       const bt = isNum(conf) && isNum(gp) ? (Number(gp) / 10 + Number(conf)) / 2 : null;
-      if (window.__hrpcReport && breedInfo.detected && breedInfo.breed && isNum(conf) + isNum(gp) + (a.disc ? 1 : 0) > 0) {   // userscript only: offer to report values above the shared records (values read from the page, never manual entries)
+      if (!retired && window.__hrpcReport && breedInfo.detected && breedInfo.breed && isNum(conf) + isNum(gp) + (a.disc ? 1 : 0) > 0) {   // userscript only: offer to report values above the shared records (values read from the page, never manual entries)
         const items = [];
         if (isNum(conf)) items.push({ key: 'topConf', label: 'Conformation', value: Number(conf), top: S.topConf });
         if (isNum(gp)) items.push({ key: 'topGP', label: 'GP', value: Number(gp), top: S.topGP });
@@ -1763,6 +1763,7 @@
         try { window.__hrpcReport(breedInfo.breed, items, location.origin + location.pathname); } catch (e) { /* ignore */ }
       }
       if (window.__hrpcStat && isNum(a.confAllTime) && a.rtCode) { try { window.__hrpcStat(rec.id, a.rtCode, Number(a.confAllTime)); } catch (e) { /* ignore */ } }   // userscript only: rating statistics (rating code, all-time confo, horse ID; the breed does not matter, the ratings weigh the same in every breed)
+      if (retired) return;                                       // a retired horse never raises the record values of the breed and is never offered as a record
       const ch = [], ok = function (v, top) { return isNum(v) && isFinite(v) && v > 0 && ((top > 0 && v > top + 1e-9 && v <= top * 1.25) || !(top > 0)); };   // a record of 0 (new breed) is filled by the first horse seen
       const up = {};
       if (ok(conf, S.topConf)) { up.topConf = Number(conf); ch.push('Conformation ' + S.topConf + ' → ' + Number(conf)); }
@@ -1816,8 +1817,9 @@
       applyColour(rec, cmap);
       const nm = readHeading() || nameFromUrl(); if (nm) rec.auto.name = nm;
       applyBreed(rec.manual.breed || rec.auto.breed);
-      raiseTops(rec);
-      if (isRetired(p)) bookRetire(rec); else bookCollect(rec);
+      const retiredNow = isRetired(p);
+      raiseTops(rec, retiredNow);
+      if (retiredNow) bookRetire(rec); else bookCollect(rec);
       bookMergeShared();
       if (!rec.auto.sex) {
         const sx = detectSexDom();
@@ -2303,7 +2305,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.15.1'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.15.2'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
