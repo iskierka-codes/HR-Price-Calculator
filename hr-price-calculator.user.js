@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.17.2
+// @version      1.17.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.17.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.17.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.17.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.17.4'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.17.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.17.4'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.17.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.17.4'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.17.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.17.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2581,7 +2581,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.17.2'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.17.4'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2638,7 +2638,7 @@
     lead('Left:', 'conformation and GP.');
     lead('Middle:', 'Starting Bid and Buy Out (stallions also the stud fee range).');
     lead('Right:', 'BT and the best discipline (short name and percentage).');
-    para('The small dot in front of a heading in the bar (Confo, GP, BT or Comp) shows where the horse is strongest, that is where it has the highest level. BT is only marked from level 8 and when it is clearly ahead, because as a mean value it is nearly always the highest. It says nothing about how good the horse is overall.');
+    para('The small dot in front of a heading in the bar (Confo, GP, BT or Comp) shows where the horse is strongest, that is where it has the highest level. BT is only marked from level 8 and when it is clearly ahead, because as a mean value it is nearly always the highest. Without a Confo score only GP and the disciplines are compared. It says nothing about how good the horse is overall.');
     para('The better a horse, the more the bar changes colour: dark blue-green normally, teal from level 8, terracotta from level 9, brick red at level 10. A value that causes the colour is highlighted. A “-” for conformation and BT means the horse has no conformation score yet. If the breed is not set up yet, a small bar with “Set up breed” appears instead.');
     h('The tabs of this panel');
     lead('Price:', 'the prices, any warnings and, below them, \u201cInputs\u201d: all values of the horse, filled in by themselves. What you usually have to type in comes first (see below).');
@@ -3720,12 +3720,14 @@
     } catch (e) { /* ignore */ }
   }
   /* In which area is this horse strongest? The highest level of Confo, GP and best discipline (without the limits 1 and 10, so two weak values can still be told apart).
-   * BT is the mean of Confo and GP and its level is therefore nearly always the highest: it only counts when it is really high (level 8 or more) and at least one level above the others. Without all values and records: nothing. */
+   * BT is the mean of Confo and GP and its level is therefore nearly always the highest: it only counts when it is really high (level 8 or more) and at least one level above the others.
+   * A horse without a Confo score (no show yet): only GP and best discipline are compared, and both must be known. */
   function strongest(h, bd) {
     const c = Number(h.conf), g = Number(h.gp), d = bd.best;
-    if (h.noConf || !(c > 0) || !(g > 0) || !(S.topConf > 0) || !(S.topGP > 0) || !(S.topBT > 0)) return '';
+    const nc = !!h.noConf || !(c > 0), hasD = !!(d && d.top > 0 && d.pct > 0);
+    if (!(g > 0) || !(S.topGP > 0) || (nc ? !hasD : !(S.topConf > 0) || !(S.topBT > 0))) return '';
     const st = function (x) { return x > 0 ? x : 1; }, lv = function (v, top, step) { return 10 - (top - v) / st(step); };
-    const l = { D: d && d.top > 0 ? lv(d.pct, d.top, S.discStep) : -Infinity, C: lv(c, S.topConf, S.stepConf), G: lv(g, S.topGP, S.stepGP) }, b = lv((g / 10 + c) / 2, S.topBT, S.stepConf);
+    const l = { D: hasD ? lv(d.pct, d.top, S.discStep) : -Infinity, C: nc ? -Infinity : lv(c, S.topConf, S.stepConf), G: lv(g, S.topGP, S.stepGP) }, b = nc ? -Infinity : lv((g / 10 + c) / 2, S.topBT, S.stepConf);
     let k = 'D'; if (l.C > l[k]) k = 'C'; if (l.G > l[k]) k = 'G';
     return b >= 8 && b - l[k] >= 1 ? 'B' : k;
   }
