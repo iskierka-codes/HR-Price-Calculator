@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.18.0
+// @version      1.18.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.18.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.18.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.0'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.18.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.18.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.18.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.18.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2059,9 +2059,49 @@
     }
     return null;
   }
+  /* the list of studs on the market: every price bar has four prices (HRC, DP, FT, WT; 0 = not offered), the cheapest gets the fine frame. Not in the list of the own studs. */
+  function studList(skip) {
+    const done = [], K = 'data-hrpc-low';
+    const rows = [], A = Array.prototype;
+    if (!skip && /^v2\./.test(location.host) && !A.some.call(document.querySelectorAll('h1,h2,h3,h4'), function (e) { return /^my studs$/i.test(e.textContent.trim()); })) {
+      const isN = function (e) { return !/^(OPTION|SCRIPT|STYLE)$/.test(e.tagName) && !e.closest('[' + K + ']') && /^\d{1,3}([ .,]?\d{3})*$/.test(ownText(e)); };
+      const all = A.filter.call(document.querySelectorAll('span,div,b,strong,p,td,li,small,a'), isN), used = [];
+      for (let i = 0; i + 3 < all.length; i++) {
+        if (used.indexOf(all[i]) >= 0) continue;
+        let r = all[i].parentElement; const inR = function (e) { return r.contains(e); };
+        for (let k = 0; k < 5 && r && !inR(all[i + 1]); k++) r = r.parentElement;
+        for (let k = 0; k < 3 && r && !inR(all[i + 3]); k++) r = r.parentElement;
+        if (!r || !inR(all[i + 1]) || !inR(all[i + 3])) continue;
+        const f = all.filter(inR); if (f.length !== 4 || f[0] !== all[i]) continue;
+        const ims = f.map(function (e) { let w = e; for (let k = 0; k < 3 && w && w !== r; k++, w = w.parentElement) { const q = w.querySelectorAll('img,svg'); if (q.length === 1) return q[0]; if (q.length) return null; } const s = e.previousElementSibling; return s && /^(IMG|SVG)$/i.test(s.tagName) ? s : null; });
+        if (ims.some(function (m) { return !m; })) continue;      // four prices with an icon each, so page numbers and the like never count
+        rows.push({ r: r, f: f, im: ims }); f.forEach(function (e) { used.push(e); });
+      }
+    }
+    const rate = { HRC: 1, DP: S.hrcDP, FT: S.hrcFT, WT: S.hrcWT }, rg = document.createRange();
+    rows.forEach(function (o) {
+      let cur = CUR.slice(); const hs = o.im.map(function (m) { return m.tagName === 'IMG' ? curOf(imgTxt(m)) : ''; });
+      if (hs.some(function (h, i) { return h && h !== CUR[i]; })) { if (CUR.every(function (c) { return hs.indexOf(c) >= 0; })) cur = hs; else return; }
+      const v = o.f.map(function (e, i) { return Number(ownText(e).replace(/\D/g, '')) * (rate[cur[i]] > 0 ? rate[cur[i]] : NaN); }), on = [0, 1, 2, 3].filter(function (i) { return v[i] !== 0; });
+      if (on.length < 2 || on.some(function (i) { return !(v[i] > 0); })) return;
+      const b = on.reduce(function (x, y) { return v[y] < v[x] ? y : x; });
+      const R = o.r.getBoundingClientRect(); if (!(R.width > 0)) return;
+      rg.selectNodeContents(o.f[b]); const x = rg.getBoundingClientRect(), y = o.im[b].getBoundingClientRect(), z = y.width > 0 ? y : x;
+      const l = Math.max(Math.min(x.left, z.left) - 7, R.left) - R.left - o.r.clientLeft, rt = Math.min(Math.max(x.right, z.right) + 8, R.right) - R.left - o.r.clientLeft, t = Math.max(Math.min(x.top, z.top) - 1, R.top) - R.top - o.r.clientTop, bt = Math.min(Math.max(x.bottom, z.bottom) + 1, R.bottom) - R.top - o.r.clientTop;
+      const key = [b, Math.round(l), Math.round(rt), Math.round(t), Math.round(bt)].join(); let m = null; A.forEach.call(o.r.children, function (c) { if (c.hasAttribute(K)) m = c; });
+      if (m && m.getAttribute(K) === key) { done.push(m); return; } if (m) m.remove();
+      if (getComputedStyle(o.r).position === 'static') o.r.style.position = 'relative';
+      m = el('div', { style: 'position:absolute;box-sizing:border-box;pointer-events:none;margin:0;padding:0;left:' + l.toFixed(1) + 'px;top:' + t.toFixed(1) + 'px;width:' + (rt - l).toFixed(1) + 'px;height:' + (bt - t).toFixed(1) + 'px;border:1.5px solid #3e8683;border-radius:' + Math.min(12, (bt - t) / 2).toFixed(1) + 'px;background:rgba(62,134,131,.09)' }); m.setAttribute(K, key); o.r.appendChild(m); done.push(m);
+    });
+    A.forEach.call(document.querySelectorAll('[' + K + ']'), function (m) { if (done.indexOf(m) < 0) m.remove(); });
+    if (window.__hrpcDbg && !skip && !studList.said && /^v2\./.test(location.host) && /\d years?/.test(document.body.textContent)) {
+      studList.said = 1; const im = document.querySelectorAll('img'), nm = []; A.forEach.call(im, function (q) { const t = imgTxt(q).trim().slice(0, 30); if (t && nm.indexOf(t) < 0 && nm.length < 8) nm.push(t); });
+      window.__hrpcDbg('TEST stud list | page: ' + location.pathname.replace(/\d+/g, 'N').slice(0, 50) + '\nprice bars: ' + rows.length + ' | marked: ' + done.length + '\nicons: ' + (rows[0] ? rows[0].im.map(function (m) { return m.tagName === 'IMG' ? imgTxt(m).trim().slice(0, 25) : m.tagName; }).join(', ') : nm.join(', ')), 25000);
+    }
+  }
   function payTick() {
     const old = document.querySelectorAll('[data-hrpc-cheap]'), clear = function () { old.forEach(function (e) { e.remove(); }); };
-    const F = payOptions(); if (!F) return clear();
+    const F = payOptions(); studList(!!F); if (!F) return clear();
     const rate = { HRC: 1, DP: S.hrcDP, FT: S.hrcFT, WT: S.hrcWT }, on = F.opts.filter(function (o) { return o.n > 0; });
     const ok = on.length > 1 && on.every(function (o) { return o.cur && rate[o.cur] > 0; }) && CUR.every(function (c) { return on.filter(function (o) { return o.cur === c; }).length < 2; });      // every currency must be clear
     if (window.__hrpcDbg && !payTick.said) { payTick.said = 1; window.__hrpcDbg('TEST payment | ' + F.kind + (F.bad !== undefined ? ' | not clear: ' + F.bad : '') + '\n' + F.opts.map(function (o) { return (o.cur || '?') + ' ' + o.n + ' [' + o.raw.slice(0, 60) + ']'; }).join('\n') + '\nrates: ' + CUR.slice(1).map(function (c) { return c + ' ' + rate[c]; }).join(', '), 25000); }
@@ -2706,7 +2746,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.18.0'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.18.2'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -2777,7 +2817,7 @@
     para('On the page where you create a sale, the button \u201cFill in these prices\u201d enters the Starting Bid as offer price and the Buy Out as buyout price, and switches both on. It uses the prices from your last visit to the page of the horse. You can still change everything, and you create the sale yourself.');
     para('In the stud form (\u201cPut up for stud\u201d or \u201cStud settings\u201d) you choose the stud fee with a slider between the lower and the higher calculated value. DP, FT and WT follow with the exchange rates from the Settings. Only the ticked currencies are entered, the ticks are remembered.');
     h('Breeding with a stud of another player');
-    para('The page of the stud service and the breeding page show which payment is the cheapest: DP, FT and WT are converted to HRC with the exchange rates from the Settings. The transport fee is not included, it is the same for every payment.');
+    para('The page of the stud service and the breeding page show which payment is the cheapest, and in the list of studs on the market the cheapest price has a frame: DP, FT and WT are converted to HRC with the exchange rates from the Settings. The transport fee is not included, it is the same for every payment.');
     para('The exchange rates are updated by themselves: whenever you open a market of the Currency Exchange (DP, FT or WT), the price from the block “Sell” is saved.');
     h('Mares with a foal at foot');
     steps([
