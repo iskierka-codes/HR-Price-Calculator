@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.18.2
+// @version      1.18.4
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.18.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.18.4' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -167,7 +167,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.4'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -223,7 +223,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.4'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -289,7 +289,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.18.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.18.4'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -407,7 +407,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.18.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.18.4 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2746,7 +2746,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.18.2'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.18.4'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3496,8 +3496,28 @@
   function imageEdge(peTop) {
     let B = null;
     try { const hero = findHero(); if (hero) { const p = pictureEnd(hero); if (p && p.via === 'anchor') B = p.bottom; } } catch (e) { /* ignore */ }
-    if (B === null || B > peTop + 2 || peTop - B > 60) return peTop;
-    return B;
+    const w = window.innerWidth;
+    if (B !== null && B <= peTop + 2 && peTop - B <= 60) {      // the buttons are there: also remember the distance for horses without them
+      const g = Math.max(0, Math.round(peTop - B)); if (edgeGap[w] !== g) { edgeGap[w] = g; try { store.set({ hrpc_edge: edgeGap }); } catch (e) { /* ignore */ } }
+      return B;
+    }
+    /* neither "View in DB" (horse not in the database) nor BETA (hidden by the player): the distance seen on other horses; before that the lower edge of the picture itself; else the usual 16 px of the phone layout */
+    if (isNum(edgeGap[w])) return peTop - edgeGap[w];
+    const L = layerEdge(peTop); if (L !== null) return L;
+    return w < 700 ? peTop - 16 : peTop;
+  }
+  let edgeGap = {}, layChk = { t: 0, g: null };
+  try { store.get(['hrpc_edge'], function (x) { const v = x && x.hrpc_edge; if (v && typeof v === 'object') edgeGap = v; }); } catch (e) { /* ignore */ }
+  function layerEdge(peTop) {
+    const now = Date.now(); if (now - layChk.t < 5000) return layChk.g === null ? null : peTop - layChk.g;
+    let b = null; const vw = window.innerWidth;
+    try {
+      deepEach(document, function (e) {
+        if (!/^(IMG|CANVAS|PICTURE|VIDEO)$/.test(e.tagName)) return; const r = e.getBoundingClientRect();
+        if (r.width < vw * 0.9 || r.height < 150 || r.height > 900 || r.bottom > peTop + 2 || peTop - r.bottom > 60) return; if (b === null || r.bottom > b) b = r.bottom;
+      });
+    } catch (e) { b = null; }
+    layChk = { t: now, g: b === null ? null : peTop - b }; return b;
   }
   function overlayInsert(sum) {
     const pe = sum.el.parentElement;
