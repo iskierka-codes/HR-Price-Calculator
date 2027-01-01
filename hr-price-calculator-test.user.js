@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.18.5
+// @version      1.18.6
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.18.5 test' }; } }
+    runtime: { getManifest: function () { return { version: '1.18.6 test' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -168,7 +168,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.5 test'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.18.6 test'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -224,7 +224,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.5 test'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.18.6 test'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -290,7 +290,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.18.5 test'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.18.6 test'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -384,7 +384,7 @@
   window.__hrpcRateReport = function (cur, v) {      // the same price at most every six hours, a new price at most every 30 minutes
     if (!SCRIPT_URL || !statShare() || rateBusy[cur] || !/^(DP|FT|WT)$/.test(cur) || !okNum(v, 1, 1000000)) return;
     const o = rateState().sent[cur], age = o ? Date.now() - o.t : Infinity; if (o && age >= 0 && age < (o.v === v ? 6 * 3600 * 1000 : 30 * 60000)) return;
-    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.18.5 test') + '&items=' + encodeURIComponent(cur + '=' + v);
+    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.18.6 test') + '&items=' + encodeURIComponent(cur + '=' + v);
     const ok = function () { delete rateBusy[cur]; const s = rateState(); s.sent[cur] = { v: v, t: Date.now() }; rateSave(s); }, fail = function () { setTimeout(function () { delete rateBusy[cur]; }, 60000); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400 && /"ok":\s*true/.test(String(r.responseText))) ok(); else fail(); }, onerror: fail, ontimeout: fail });
@@ -446,7 +446,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.18.5 test started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.18.6 test started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -690,7 +690,11 @@
     const rule = {};
     (S.genes || []).forEach(function (g) { rule[g.symbol] = g; });
     const map = {};
-    (tokens || []).forEach(function (t) { map[t.token] = Math.max(map[t.token] || 0, t.copies || 1); });
+    (tokens || []).forEach(function (t) {
+      let k = t.token;
+      if (t.bare && !rule[k] && k.length > 2) { const q = Object.keys(rule).filter(function (x) { return x.toLowerCase() === k.toLowerCase(); }); if (q.length === 1) k = q[0]; }      // Pck = PCK = pck
+      map[k] = Math.max(map[k] || 0, t.copies || 1);
+    });
     let count = 0; const list = [], skipped = [];
     Object.keys(map).forEach(function (sym) {
       const g = rule[sym];
@@ -953,6 +957,8 @@
     const out = [], re = /([A-Za-z][A-Za-z0-9]*)([¹²³⁴])/g;
     let m;
     while ((m = re.exec(s || ''))) out.push({ token: m[1], copies: SUP[m[2]] });
+    /* patterns without a number ("... STY¹At¹ Pck"): a separate word counts as one copy; it only matters when the gene table of the breed has it */
+    String(s || '').replace(/[A-Za-z][A-Za-z0-9]*[¹²³⁴]/g, ' ').split(/\s+/).forEach(function (w) { if (/^[A-Za-z][A-Za-z0-9+]{1,11}$/.test(w) && !out.some(function (x) { return x.token === w; })) out.push({ token: w, copies: 1, bare: true }); });
     return out;
   }
 
@@ -1028,7 +1034,7 @@
     if (!out.geneTokens) {   // fallback: a bullet-delimited segment made only of "token + superscript" items near the GP line
       const gi = t.search(/(\d{3})\s*[•·]\s*(\d{2,3}\.\d+)\s*\/\s*\[/);
       const seg = gi >= 0 ? t.slice(gi, gi + 600) : '';
-      const gm2 = seg.match(/[•·]\s*((?:[A-Za-z][A-Za-z0-9]*[¹²³⁴]\s*)+)\s*[•·]/);
+      const gm2 = seg.match(/[•·]\s*((?:[A-Za-z][A-Za-z0-9]*[¹²³⁴]\s*)+(?:[A-Za-z][A-Za-z0-9]{1,11}\s*)*)\s*[•·]/);
       if (gm2) out.geneTokens = parseGeneTokens(gm2[1]);
     }
 
@@ -1358,7 +1364,8 @@
     const base = a.geneTokens ? P.countGenes(a.geneTokens, S) : { count: 0, list: [], skipped: [], map: {} };
     if (!a.colourMap) return base;
     const map = Object.assign({}, base.map);
-    Object.keys(a.colourMap).forEach(function (k) { map[k] = a.colourMap[k]; });
+    const bare = (a.geneTokens || []).filter(function (t) { return t.bare; }).map(function (t) { return t.token.toLowerCase(); });
+    Object.keys(a.colourMap).forEach(function (k) { if (!a.colourMap[k] && map[k] && bare.indexOf(k.toLowerCase()) >= 0) return; map[k] = a.colourMap[k]; });      // a pattern without a number has no row in the Colour table
     const r = P.countGenes(Object.keys(map).filter(function (k) { return map[k] > 0; }).map(function (k) { return { token: k, copies: map[k] }; }), S);
     r.map = map; return r;
   }
@@ -2789,7 +2796,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.18.5 test'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.18.6 test'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
