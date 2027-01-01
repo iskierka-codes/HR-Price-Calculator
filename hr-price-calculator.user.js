@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.19.2
+// @version      1.20.1
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.19.2' }; } }
+    runtime: { getManifest: function () { return { version: '1.20.1' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -168,7 +168,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.19.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.20.1'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -224,7 +224,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.19.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.20.1'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -290,7 +290,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.19.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.20.1'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -384,7 +384,7 @@
   window.__hrpcRateReport = function (cur, v) {      // the same price at most every six hours, a new price at most every 30 minutes
     if (!SCRIPT_URL || !statShare() || rateBusy[cur] || !/^(DP|FT|WT)$/.test(cur) || !okNum(v, 1, 1000000)) return;
     const o = rateState().sent[cur], age = o ? Date.now() - o.t : Infinity; if (o && age >= 0 && age < (o.v === v ? 6 * 3600 * 1000 : 30 * 60000)) return;
-    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.19.2') + '&items=' + encodeURIComponent(cur + '=' + v);
+    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.20.1') + '&items=' + encodeURIComponent(cur + '=' + v);
     const ok = function () { delete rateBusy[cur]; const s = rateState(); s.sent[cur] = { v: v, t: Date.now() }; rateSave(s); }, fail = function () { setTimeout(function () { delete rateBusy[cur]; }, 60000); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400 && /"ok":\s*true/.test(String(r.responseText))) ok(); else fail(); }, onerror: fail, ontimeout: fail });
@@ -446,7 +446,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.19.2 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.20.1 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -1987,7 +1987,7 @@
   }
   let saleBusy = false;
   const SALE_CSS = '.b{font:14px/1.4 Roboto,Arial,sans-serif;color:#1e3c3e;padding:12px 0 14px;border-bottom:1px solid #ddd8cc;margin:0 12px}.t{font-size:12px;color:#5b6b6a}.r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:4px}.r span b{font-size:17px}button{font:600 14px Roboto,Arial,sans-serif;background:#1e3c3e;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.6}.m{font-size:12.5px;margin-top:8px}.m:empty{display:none}.m.bad{color:#a83a2c}'
-    + '.s input[type=range]{width:100%;height:32px;margin:6px 0 0;accent-color:#3e8683;display:block;touch-action:pan-y}.e{display:flex;justify-content:space-between;font-size:11.5px;color:#5b6b6a;margin:-2px 0 8px}.c{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 12px}.c label{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}.c input{width:18px;height:18px;margin:0;accent-color:#3e8683;flex:none}.c b{font-size:16px}.c i{font-style:normal;font-size:12px;color:#5b6b6a}.c label.off b,.c label.off i{opacity:.45}';
+    + '.s input[type=range]{width:100%;height:32px;margin:6px 0 0;accent-color:#3e8683;display:block;touch-action:pan-y}.e{display:flex;justify-content:space-between;font-size:11.5px;color:#5b6b6a;margin:-2px 0 8px}.c{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 12px}.c label{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}.c input{width:18px;height:18px;margin:0;accent-color:#3e8683;flex:none}.c b{font-size:16px}.c i{font-style:normal;font-size:12px;color:#5b6b6a}.c label.off b,.c label.off i{opacity:.45}.o{display:flex;align-items:center;gap:8px;margin:6px 0 10px}.o span{font-size:12px;color:#5b6b6a;flex:none}.o input,.o select{font:600 16px Roboto,Arial,sans-serif;color:#1e3c3e;background:#fff;border:1px solid #c9c4b6;border-radius:6px;height:38px;box-sizing:border-box;padding:0 10px;margin:0}.o input{flex:1 1 0;min-width:0;max-width:220px}.o select{flex:none;padding:0 6px}.o input:focus,.o select:focus{outline:2px solid #3e8683;outline-offset:0;border-color:transparent}';
   const priceDate = function (t) { return 'Calculated on ' + new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Open the horse\u2019s page for current values.'; };
   /* ---------- stud form ("Put up for stud" / "Stud settings", also through My studs): a slider within the calculated range, converted to DP, FT and WT ---------- */
   const KEY_CUR = 'hrpc_studcur', CUR = ['HRC', 'DP', 'FT', 'WT'];
@@ -2013,25 +2013,37 @@
     f.forEach(function (x, i) { map[named ? hs[i] : CUR[i]] = x; });
     return { tx: tx, f: map, all: f, hs: hs };
   }
+  function readFee(t) {      // '450000', '450,000', '450.000', '450 000', '450k', '1.5m'; anything unclear = 0
+    t = String(t).trim().toLowerCase(); let m = t.match(/^(\d+(?:[.,]\d+)?)\s*([km])$/);
+    if (m) return Math.round(Number(m[1].replace(',', '.')) * (m[2] === 'k' ? 1e3 : 1e6));
+    return /^\d+$/.test(t) || /^\d{1,3}([.,' \u00a0]\d{3})+$/.test(t) ? Number(t.replace(/\D/g, '')) : 0;
+  }
   function studTick(drop) {
     const F = studForm(); if (!F) return drop();
     const ids = saleHorse();
     store.get([KEY_PRICES, KEY_CUR], function (x) {
-      const p = ids.length === 1 ? ((x && x[KEY_PRICES]) || {})[ids[0]] : null, ok = !!(p && p.lo > 0 && F.f), rate = { HRC: 1, DP: S.hrcDP, FT: S.hrcFT, WT: S.hrcWT };
-      const key = 'stud|' + ids.join(',') + '|' + (ok ? [p.lo, p.hi, p.t, rate.DP, rate.FT, rate.WT].join('|') : F.f ? 'none' : 'form');
+      let p = ids.length === 1 ? ((x && x[KEY_PRICES]) || {})[ids[0]] : null; if (!(p && p.lo > 0)) p = null; const ok = ids.length === 1 && !!F.f, rate = { HRC: 1, DP: S.hrcDP, FT: S.hrcFT, WT: S.hrcWT };
+      const key = 'stud|' + ids.join(',') + '|' + (ok ? [p ? p.lo : 0, p ? p.hi : 0, p ? p.t : 0, rate.DP, rate.FT, rate.WT].join('|') : F.f ? 'none' : 'form');
       let h = document.getElementById('hrpc-sale'); if (h && h.isConnected && h.dataset.k === key) return; if (h) h.remove();
       h = document.createElement('div'); h.id = 'hrpc-sale'; h.dataset.k = key; h.style.cssText = 'display:block;clear:both;width:100%;flex:0 0 100%;grid-column:1/-1;box-sizing:border-box;margin:0 0 20px';
       const root = h.attachShadow({ mode: 'open' }), msg = el('div', { class: 'm' }), box = el('div', { class: 'b s' }, [el('div', { class: 't', text: 'HR Price Calculator \u00b7 stud fee' })]);
       const say = function (t, bad) { msg.textContent = t; msg.className = 'm' + (bad ? ' bad' : ''); };
       if (ok) {
-        const on = Object.assign({ HRC: true, DP: true, FT: true, WT: true }, (x && x[KEY_CUR]) || {}), st = p.st > 0 ? p.st : 5000, num = function (v) { return v.toLocaleString('en-US'); };
-        const has = Number(String(F.f.HRC.value).replace(/\D/g, '')), mid = p.lo + Math.round((p.hi - p.lo) / 2 / st) * st;
-        let v = has >= p.lo && has <= p.hi ? has : mid;      // a fee that is already set and lies in the range is the start
-        const val = function (c) { return c === 'HRC' ? v : rate[c] > 0 ? Math.round(v / rate[c]) : 0; };
+        const on = Object.assign({ HRC: true, DP: true, FT: true, WT: true }, (x && x[KEY_CUR]) || {}), st = p && p.st > 0 ? p.st : 5000, num = function (v) { return v.toLocaleString('en-US'); };
+        const has = Number(String(F.f.HRC.value).replace(/\D/g, '')), mid = p ? p.lo + Math.round((p.hi - p.lo) / 2 / st) * st : has;
+        let v = p && has >= p.lo && has <= p.hi ? has : mid, sl = null, inCur = 'HRC';      // a fee that is already set and lies in the range is the start
+        const val = function (c) { return c === 'HRC' ? Math.round(v) : rate[c] > 0 ? Math.round(v / rate[c]) : 0; };
         const cells = {}, draw = function () { CUR.forEach(function (c) { const n = val(c); cells[c].b.textContent = n > 0 ? num(n) : '-'; cells[c].l.className = on[c] && n > 0 ? '' : 'off'; }); };
-        if (p.hi > p.lo) {
-          const sl = el('input', { type: 'range', min: p.lo, max: p.hi, step: st, 'aria-label': 'Stud fee in HRC' }); sl.value = v;
-          sl.addEventListener('input', function () { v = Number(sl.value); say(''); draw(); });
+        /* own fee: typed in any of the four currencies, also outside the calculated range */
+        const own = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Stud fee' }), pick = el('select', { 'aria-label': 'Currency of the stud fee' }, CUR.map(function (c) { return el('option', { value: c, text: c }); }));
+        const show = function () { const n = val(inCur); own.value = n > 0 ? num(n) : ''; };
+        own.addEventListener('input', function () { const n = readFee(own.value); v = n > 0 && (inCur === 'HRC' || rate[inCur] > 0) ? n * (inCur === 'HRC' ? 1 : rate[inCur]) : 0; if (sl && v > 0) sl.value = v; say(''); draw(); });
+        own.addEventListener('blur', function () { if (v > 0) show(); });
+        own.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); own.blur(); } });
+        pick.addEventListener('change', function () { inCur = pick.value; show(); say(''); });
+        if (p && p.hi > p.lo) {
+          sl = el('input', { type: 'range', min: p.lo, max: p.hi, step: st, 'aria-label': 'Stud fee in HRC' }); sl.value = v;
+          sl.addEventListener('input', function () { v = Number(sl.value); say(''); draw(); show(); });
           box.appendChild(sl); box.appendChild(el('div', { class: 'e' }, [el('span', { text: num(p.lo) }), el('span', { text: num(p.hi) })]));
         }
         const grid = el('div', { class: 'c' });
@@ -2039,10 +2051,12 @@
           const cb = el('input', { type: 'checkbox' }); cb.checked = !!on[c]; const b = el('b'), l = el('label', null, [cb, b, el('i', { text: c })]); cells[c] = { b: b, l: l };
           cb.addEventListener('change', function () { on[c] = cb.checked; try { store.set({ [KEY_CUR]: { HRC: !!on.HRC, DP: !!on.DP, FT: !!on.FT, WT: !!on.WT } }); } catch (e) { /* ignore */ } say(''); draw(); }); grid.appendChild(l);
         });
+        box.appendChild(el('div', { class: 'o' }, [el('span', { text: 'Your fee' }), own, pick])); show();
         box.appendChild(grid); draw();
         const btn = el('button', { type: 'button', text: 'Fill in these prices' });
         btn.addEventListener('click', async function () {
           const now = studForm(), todo = CUR.filter(function (c) { return on[c] && val(c) > 0; });
+          if (!(v > 0)) return say('Please enter a whole number, for example 450,000.', true);
           if (!todo.length) return say('Tick at least one currency.', true);
           if (!now || !now.f || saleHorse().join() !== ids.join()) return say('The form has changed. Please reload the page.', true);
           saleBusy = true; btn.disabled = true; const bad = [];
@@ -2050,8 +2064,8 @@
           say(bad.length ? 'Not everything worked. Please enter this yourself: ' + bad.join(', ') + '.' : 'Filled in: ' + todo.join(', ') + '. Please check the prices, then save them yourself.', bad.length > 0);
           saleBusy = false; btn.disabled = false;
         });
-        box.appendChild(btn); if (Date.now() - p.t >= 864e5) say(priceDate(p.t));
-      } else say(ids.length > 1 ? 'More than one horse on this page, so no prices are offered.' : !F.f ? 'The form looks different than expected, so nothing is entered here.' : 'No stud fee for this horse yet. Open its page once, then come back.');
+        box.appendChild(btn); if (!p) say('No calculated fee for this horse yet. Open its page once, or enter your own.'); else if (Date.now() - p.t >= 864e5) say(priceDate(p.t));
+      } else say(ids.length > 1 ? 'More than one horse on this page, so no prices are offered.' : !F.f ? 'The form looks different than expected, so nothing is entered here.' : 'The horse was not recognised, so no prices are offered.');
       box.appendChild(msg); root.appendChild(el('style', { text: SALE_CSS })); root.appendChild(box);
       const first = F.all ? F.all[0] : null; let at = first || F.tx; if (first) while (at.parentElement && !at.parentElement.contains(F.tx)) at = at.parentElement;
       at.parentElement.insertBefore(h, first ? at : F.tx);
@@ -2796,7 +2810,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.19.2'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.20.1'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
