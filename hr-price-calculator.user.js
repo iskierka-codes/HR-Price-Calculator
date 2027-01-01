@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HR Price Calculator Public
 // @namespace    hr-price-calculator-public
-// @version      1.19.0
+// @version      1.19.2
 // @description  Calculates Horse Reality sale prices (Starting Bid, Buy Out, stud fee) from the horse page and the data HRToolkit shows there.
 // @match        https://*.horsereality.com/*
 // @match        https://horsereality.com/*
@@ -46,7 +46,7 @@
       },
       onChanged: { addListener: function (f) { listeners.push(f); } }
     },
-    runtime: { getManifest: function () { return { version: '1.19.0' }; } }
+    runtime: { getManifest: function () { return { version: '1.19.2' }; } }
   };
 
   /* ---- optional: shared record values (off by default; loads one small JSON file from the address the user enters) ---- */
@@ -168,7 +168,7 @@
   const pending = {}, pendingName = {};       // asked / sent in this page session: key -> highest value / name
   function sendReport(breed, its, done) {      // one request for all values of one horse (fast: the script starts once and writes once)
     const f = its[0];
-    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.19.0'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
+    const fd = [['breed', breed], ['sex', f.sex], ['id', f.id], ['name', f.name || ''], ['version', 'Public 1.19.2'], ['items', its.map(function (x) { return x.key + '=' + x.value + (Array.isArray(x.t) && x.t.some(function (y) { return typeof y === 'number' && isFinite(y); }) ? '|' + x.t.slice(0, 2).map(function (y) { return typeof y === 'number' && isFinite(y) ? y : 0; }).join('|') : ''); }).join(';')]].map(function (x) { return x[0] + '=' + encodeURIComponent(x[1]); });
     const body = fd.join('&');
     const ok = function () { const s = reportState(); s.sentName = s.sentName || {}; its.forEach(function (it) { const k = breed + '|' + it.sex + '|' + it.key + '|' + it.id; s.sent[k] = Math.max(s.sent[k] || 0, it.value); s.sentName[k] = String(it.name || '').replace(/[<>=+@]/g, '').replace(/^[-\s]+/, '').slice(0, 60); }); const sn = Object.keys(s.sentName); if (sn.length > 3000) sn.slice(0, sn.length - 3000).forEach(function (q) { delete s.sentName[q]; }); reportSave(s); if (done) done(true); };
     const fail = function () { if (done) done(false); };
@@ -224,7 +224,7 @@
     const rs = reportState(); if (rs.mode === 'off') return;
     if ((rs.retired || {})[id] || pendingRet[id]) return;
     pendingRet[id] = 1;
-    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.19.0'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
+    postForm('kind=retired&id=' + encodeURIComponent(id) + '&version=' + encodeURIComponent('Public 1.19.2'), function () { const s = reportState(); s.retired = s.retired || {}; s.retired[id] = 1; const ks = Object.keys(s.retired); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function (q) { delete s.retired[q]; }); reportSave(s); }, function () { delete pendingRet[id]; });
   };
   window.__hrpcReportBook = function (breed, sex, added, id, name) {     // a horse page entered the local record book: offer to report it if it is also among the best three of the shared book
     if (!SCRIPT_URL) return;
@@ -290,7 +290,7 @@
     const its = ids.slice(0, BATCH).map(function (id) { return { id: id, code: s.q[id][0], c: s.q[id][1] }; });
     s.last = Date.now(); statSave(s);
     const enc = encodeURIComponent;
-    const body = ['kind=stat', 'version=' + enc('Public 1.19.0'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
+    const body = ['kind=stat', 'version=' + enc('Public 1.19.2'), 'items=' + enc(its.map(function (x) { return x.id + '|' + x.code + '|' + x.c; }).join(';'))].join('&');
     const ok = function () {
       const t = statState(); t.q = t.q || {}; const day = Math.floor(Date.now() / 864e5); delete t.fail;
       its.forEach(function (x) { const o = t.sent[x.id]; t.sent[x.id] = [Math.max(o ? o[0] : 0, x.c), day]; if (t.q[x.id] && t.q[x.id][1] <= x.c) delete t.q[x.id]; });
@@ -384,7 +384,7 @@
   window.__hrpcRateReport = function (cur, v) {      // the same price at most every six hours, a new price at most every 30 minutes
     if (!SCRIPT_URL || !statShare() || rateBusy[cur] || !/^(DP|FT|WT)$/.test(cur) || !okNum(v, 1, 1000000)) return;
     const o = rateState().sent[cur], age = o ? Date.now() - o.t : Infinity; if (o && age >= 0 && age < (o.v === v ? 6 * 3600 * 1000 : 30 * 60000)) return;
-    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.19.0') + '&items=' + encodeURIComponent(cur + '=' + v);
+    rateBusy[cur] = 1; const body = 'kind=rate&version=' + encodeURIComponent('Public 1.19.2') + '&items=' + encodeURIComponent(cur + '=' + v);
     const ok = function () { delete rateBusy[cur]; const s = rateState(); s.sent[cur] = { v: v, t: Date.now() }; rateSave(s); }, fail = function () { setTimeout(function () { delete rateBusy[cur]; }, 60000); };
     try {
       if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url: SCRIPT_URL, data: body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 30000, onload: function (r) { if (r.status >= 200 && r.status < 400 && /"ok":\s*true/.test(String(r.responseText))) ok(); else fail(); }, onerror: fail, ontimeout: fail });
@@ -446,7 +446,7 @@
       d.textContent = 'HR Price Calculator (userscript) error: ' + msg; document.body.appendChild(d);
     } catch (e) { /* ignore */ }
   };
-  try { console.log('[HRPC] userscript v1.19.0 started'); } catch (e) { /* ignore */ }
+  try { console.log('[HRPC] userscript v1.19.2 started'); } catch (e) { /* ignore */ }
 
   /* ---- pricing.js ---- */
   const HRPricing = (function () {
@@ -2585,7 +2585,7 @@
     '#fab.hbar{display:block;width:100%;border-radius:0;box-shadow:none;text-align:center;padding:5px 12px 6px;border-top:3px solid var(--ac,#2a8c8a);border-bottom:3px solid var(--ac,#2a8c8a)}',
     '#fab.hbar .l2{font-size:11px;line-height:1.2;margin-top:0;color:rgba(255,255,255,.9)}',
     '#fab.hbar.wide{padding:0}',
-    '#fab .hb{display:none}#fab.hbar.wide .hb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch}#fab.hbar.wide .old{display:none}',
+    '#fab .hb{display:none}#fab.hbar.wide .hb{display:grid;grid-template-columns:minmax(max-content,1fr) max-content minmax(max-content,1fr);align-items:stretch}#fab.hbar.wide:not(.desk) .hb .lt{padding-left:10px}#fab.hbar.wide:not(.desk) .hb .rt{padding-right:10px}#fab.hbar.wide .old{display:none}',
     '#fab .hb>div{display:flex;gap:9px;align-items:flex-start;justify-content:space-evenly;padding:8px var(--p,8px) 6px;box-sizing:border-box;min-width:0}',
     '#fab .hb .lt,#fab .hb .rt{background:rgba(0,0,0,.2)}#fab .hb .mid{padding:8px var(--p,8px) 6px;flex-direction:column;align-items:stretch;justify-content:flex-start}#fab .hb .cards{display:flex;gap:var(--g,14px);justify-content:center}',
     '#fab.hbar.wide.desk .hb{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr)}#fab.hbar.wide.desk .hb .cards{justify-content:space-evenly;gap:0;width:100%}',
@@ -2796,7 +2796,7 @@
         ]),
         el('div', { class: 'ft2' }, [
           el('span', { class: 'ftl' }, [el('a', { text: 'Settings', onclick: function () { openSettings(); } }),
-            document.createTextNode(' · v1.19.0'), (ui.ftBreed = document.createElement('span'), null)]),
+            document.createTextNode(' · v1.19.2'), (ui.ftBreed = document.createElement('span'), null)]),
           (ui.ftSend = el('span', { class: 'fts' }))
         ])
       ])
@@ -3821,11 +3821,13 @@
     const key = w + '|' + f.textContent; if (key === fitKey) return;
     const cells = Array.prototype.slice.call(f.querySelectorAll('.hb > div'));
     const over = function () { return f.scrollWidth > f.clientWidth + 0.5 || cells.some(function (e) { return e.scrollWidth > e.clientWidth + 0.5; }) || guardBad(f); };
-    for (let i = 0; i <= 16; i++) {
-      const mf = Math.max(9, 16 - i * 0.6), sf = Math.max(7, 10 - i * 0.25), lf = Math.max(5.2, 7 - i * 0.12);
-      f.style.setProperty('--mf', mf.toFixed(1) + 'px'); f.style.setProperty('--sf', sf.toFixed(1) + 'px'); f.style.setProperty('--lf', lf.toFixed(1) + 'px');
+    /* first the free space between the values is used up, only then the type gets smaller. The distances never go below the limits that guardBad asks for (otherwise the bar would count as too full for ever and shrink to the smallest size). */
+    for (let i = 0; i <= 22; i++) {
+      const q = Math.min(i, 6), z = Math.max(0, i - 6);
+      const mf = Math.max(9, 16 - z * 0.45), sf = Math.max(7, 10 - z * 0.19), lf = Math.max(5.2, 7 - z * 0.11);
+      f.style.setProperty('--mf', mf.toFixed(2) + 'px'); f.style.setProperty('--sf', sf.toFixed(2) + 'px'); f.style.setProperty('--lf', lf.toFixed(2) + 'px');
       f.style.setProperty('--so', (0.34 * (mf - sf)).toFixed(2) + 'px');
-      f.style.setProperty('--g', Math.max(4, 14 - i * 1.0).toFixed(1) + 'px'); f.style.setProperty('--p', Math.max(2, 8 - i * 0.4).toFixed(1) + 'px');
+      f.style.setProperty('--g', (14 - q * 0.6).toFixed(1) + 'px'); f.style.setProperty('--p', (8 - q * 0.3).toFixed(1) + 'px');
       if (!over()) break;
     }
     alignBaselines(f);
